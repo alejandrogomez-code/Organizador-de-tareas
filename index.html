@@ -803,6 +803,16 @@
   .tdue{ font-size:.95em; font-weight:600; text-align:right; width:124px; flex:0 0 124px; white-space:nowrap; color:var(--tx-dim); }
   .tdue.r{ color:var(--red-tx); } .tdue.o{ color:var(--orange-tx); } .tdue.n{ font-weight:500; }
   .tpill{ width:124px; flex:0 0 124px; text-align:center; border-radius:8px; padding:5px 0; font-size:.94em; font-weight:600; }
+  /* edición directa en la lista */
+  select.tpill{ appearance:none; -webkit-appearance:none; border:1px solid transparent; font-family:inherit; cursor:pointer; text-align-last:center; }
+  select.tpill:hover{ border-color:currentColor; } select.tpill:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
+  select.tpill option{ background:var(--bg-2,var(--bg,#fff)); color:var(--tx); }
+  label.tdue{ position:relative; cursor:pointer; border-radius:6px; padding:3px 6px; margin:-3px -6px; }
+  label.tdue:hover{ background:var(--line-2); }
+  .tdue-in{ position:absolute; right:0; bottom:0; width:1px; height:1px; opacity:0; pointer-events:none; border:0; padding:0; }
+  .ttl-t{ cursor:text; border-radius:4px; }
+  .ttl-t:hover{ box-shadow:0 1px 0 0 var(--tx-faint); }
+  .ttl-t.editing{ outline:1.5px solid var(--accent); outline-offset:2px; background:var(--bg,transparent); white-space:pre-wrap; text-overflow:clip; }
   body.dock .tcode{ display:none; }
   body.dock .tdue{ width:116px; flex-basis:116px; }
   body.dock .tpill{ width:104px; flex-basis:104px; font-size:.88em; }

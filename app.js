@@ -647,7 +647,23 @@ function paintTasks(){
   if(state.taskView==='kanban'){ if(meta){ meta.innerHTML=taskMetaHTML(list.length); bindContentArea(meta); } if(!list.length){ state._order=[]; area.innerHTML=`<div class="tlist">${emptyHTML()}</div>`; bindTaskArea(); return; } area.innerHTML=kanbanHTML(list); bindTaskArea(); wireKanban(); return; }
   const tl=visibleTable(list);
   if(!tl.length){ state._order=[]; area.innerHTML=`<div class="tlist">${emptyHTML()}</div>`; bindTaskArea(); return; }
-  area.innerHTML=listHTML(tl); bindTaskArea();
+  area.innerHTML=listHTML(tl); bindTaskArea(); wireInlineEdit(area);
+}
+/* Edición directa en la lista: título (clic), vencimiento (selector de fecha) y estado (desplegable), sin abrir la ficha */
+function wireInlineEdit(area){
+  area.querySelectorAll(".trow .ied").forEach(el=>{ el.addEventListener("click",e=>e.stopPropagation()); el.addEventListener("keydown",e=>e.stopPropagation()); });
+  area.querySelectorAll('[data-ied="status"],[data-ied="due"]').forEach(el=>el.onchange=()=>setField(el.dataset.id,el.dataset.ied,el.value));
+  area.querySelectorAll('.tdue-in').forEach(el=>{ const lb=el.parentElement; lb.onclick=e=>{ e.stopPropagation(); e.preventDefault(); try{ el.showPicker(); }catch(_){ el.focus(); } }; });
+  area.querySelectorAll('[data-ied="title"]').forEach(el=>el.onclick=e=>{
+    e.stopPropagation(); if(el.isContentEditable)return;
+    const id=el.dataset.id, t=state.tasks.find(x=>x.id===id); if(!t)return; const orig=t.title;
+    el.contentEditable="true"; el.classList.add("editing"); el.focus();
+    const r=document.createRange(); r.selectNodeContents(el); const sl=getSelection(); sl.removeAllRanges(); sl.addRange(r);
+    let done=false; const finish=save=>{ if(done)return; done=true; el.contentEditable="false"; el.classList.remove("editing");
+      const v=el.textContent.replace(/\s+/g," ").trim(); if(save&&v&&v!==orig){ setField(id,"title",v); paintTasks(); } else el.textContent=orig; };
+    el.onkeydown=ev=>{ ev.stopPropagation(); if(ev.key==="Enter"){ ev.preventDefault(); finish(true); } else if(ev.key==="Escape"){ ev.preventDefault(); finish(false); } };
+    el.onblur=()=>finish(true);
+  });
 }
 function emptyHTML(){
   const f=state.filters, any=Object.values(f).some(v=>v);
@@ -685,7 +701,7 @@ function trowHTML(t){
 if(tot) meta.push(`<span class="tprog" title="${done} de ${tot} subtareas"><i><b style="width:${done/tot*100}%"></b></i>${done}/${tot} · ${Math.round(done/tot*100)}%</span>`);
   const nf=(t.files||[]).length+(t.url?1:0); if(nf) meta.push(`<span title="Adjuntos y enlaces">📎 ${nf}</span>`);
   const pp=op?postCount(t):0; if(pp>0) meta.push(`<span class="post" title="Se movió el vencimiento o quedó sin hacer en un bloque planificado">⟲ pospuesta ${pp}×</span>`);
-  return `<div class="trow ${drawerId===t.id?'sel':''} ${op?'':'closed'}" data-act="open" data-id="${t.id}" tabindex="0" style="--bc:${barColor(t)}"><span class="tcode">${taskCode(t)}</span><div class="tmain"><div class="ttl" title="${esc(t.title)}">${esc(t.title)}${t.recur?`<span class="rec" title="Se repite: ${recurLabel(t.recur)}">↻</span>`:''}</div><div class="tmeta">${meta.join('<span class="sepd">·</span>')}</div></div><span class="tdue ${dc}">${dt}</span><span class="tpill ${st.cls}">${st.label}</span></div>`;
+  return `<div class="trow ${drawerId===t.id?'sel':''} ${op?'':'closed'}" data-act="open" data-id="${t.id}" tabindex="0" style="--bc:${barColor(t)}"><span class="tcode">${taskCode(t)}</span><div class="tmain"><div class="ttl"><span class="ttl-t ied" data-ied="title" data-id="${t.id}" title="Clic para editar el título">${esc(t.title)}</span>${t.recur?`<span class="rec" title="Se repite: ${recurLabel(t.recur)}">↻</span>`:''}</div><div class="tmeta">${meta.join('<span class="sepd">·</span>')}</div></div><label class="tdue ${dc} ied" title="Cambiar vencimiento">${dt}<input type="date" class="tdue-in" data-ied="due" data-id="${t.id}" value="${esc(t.due||'')}" aria-label="Vencimiento"></label><select class="tpill ${st.cls} ied" data-ied="status" data-id="${t.id}" title="Cambiar estado" aria-label="Estado">${STATUSES.map(x=>`<option value="${x.key}" ${x.key===t.status?'selected':''}>${x.label}</option>`).join("")}</select></div>`;
 }
 function listHTML(list){
   const g=state.lgroup||'due';
