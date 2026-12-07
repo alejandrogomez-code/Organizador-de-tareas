@@ -28,7 +28,7 @@ const MONTHS = monthRange();
 const monthLabel = ym => { const[y,m]=ym.split("-"); return Cap(MONTHS_ES[+m-1])+" "+y; };
 const shortM = ym => { const[y,m]=ym.split("-"); return Cap(MONTHS_ES[+m-1]).slice(0,3)+" '"+y.slice(2); };
 
-const SECTIONS = [{id:"dashboard",label:"Inicio",ic:"▦"},{id:"objetivos",label:"Objetivos",ic:"◎"},{id:"tareas",label:"Seguimiento de tareas",ic:"☑"},{id:"proyectos",label:"Proyectos",ic:"◫"},{id:"mesa",label:"Mesa Ejecutiva",ic:"⚑"},{id:"calendario",label:"Calendario",ic:"◷"},{id:"admin",label:"Administración · Finanzas",ic:"$"},{id:"calidad",label:"Calidad",ic:"✦"},{id:"logistica",label:"Logística · Compras",ic:"⛟"},{id:"sistemas",label:"Sistemas",ic:"⚙"},{id:"leex",label:"LEEX",ic:"◈"}];
+const SECTIONS = [{id:"dashboard",label:"Inicio",ic:"▦"},{id:"objetivos",label:"Objetivos",ic:"◎"},{id:"tareas",label:"Seguimiento de tareas",ic:"☑"},{id:"proyectos",label:"Proyectos",ic:"◫"},{id:"mesa",label:"Mesa Ejecutiva",ic:"⚑"},{id:"calendario",label:"Calendario",ic:"◷"},{id:"admin",label:"Administración · Finanzas",ic:"$"},{id:"calidad",label:"Calidad",ic:"✦"},{id:"logistica",label:"Logística · Compras",ic:"⛟"},{id:"sistemas",label:"Sistemas",ic:"⚙"},{id:"leex",label:"LEEX",ic:"◈"},{id:"reuniones",label:"Reuniones",ic:"◷"},{id:"config",label:"Configuración",ic:"⚙"}];
 const CARD_STYLE = {
   objetivos:{bg:"#eef1ff",fg:"#4453c4",solid:"#534AB7",tint:"#CECBF6",bar:"#7F77DD"},
   tareas:   {bg:"#e8f6ee",fg:"#15803d",solid:"#0F6E56",tint:"#9FE1CB",bar:"#1D9E75"},
@@ -342,6 +342,8 @@ mesa:'<path d="M5 21V4h11l-1.6 4L16 12H5"/>',
   logistica:'<path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/>',
   sistemas:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
   leex:'<path d="M12 3l9 9-9 9-9-9z"/><path d="M12 8l4 4-4 4-4-4z"/>',
+  reuniones:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19c0-3 2.7-5 6-5s6 2 6 5M14.5 14.3c3 .1 5.5 1.8 5.5 4.7"/>',
+  config:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
 };
 const navIc = id => `<svg viewBox="0 0 24 24">${NAV_IC[id]||'<circle cx="12" cy="12" r="7"/>'}</svg>`;
 function navBadges(){
@@ -351,14 +353,18 @@ function navBadges(){
   OPS_ENABLED.forEach(id=>{ const areas=SECTION_AREAS[id]||[]; const n=state.tasks.filter(t=>isOpen(t)&&areas.includes(t.area)&&isUrg(t)).length; if(n)b[id]=[n,'o']; });
   return b;
 }
+const NAV_MAIN=["dashboard","objetivos","proyectos","tareas","reuniones"];
+const NAV_AREAS=["admin","calidad","mesa","logistica","sistemas","leex"];
 function renderNav(){
   const b=navBadges();
   const item=s=>`<a href="#" class="${state.view===s.id?'active':''}" data-go="${s.id}" title="${esc(s.label)}">${navIc(s.id)}<span>${esc(s.label)}</span>${b[s.id]?`<span class="nbdg ${b[s.id][1]}">${b[s.id][0]}</span>`:''}</a>`;
-  const main=SECTIONS.filter(s=>!OPS_ENABLED.includes(s.id)), ops=SECTIONS.filter(s=>OPS_ENABLED.includes(s.id));
+  const sec=id=>SECTIONS.find(s=>s.id===id);
+  const main=NAV_MAIN.map(sec).filter(Boolean), ops=NAV_AREAS.map(sec).filter(Boolean);
   const opsOn=ops.some(s=>s.id===state.view);
   const open=state.navAreas||opsOn;
   $("#nav").innerHTML = main.map(item).join("")
-    + `<button class="ngrp ${open?'open':''}" id="navAreasT">Áreas<i>›</i></button><div class="nsub" style="${open?'':'display:none'}">${ops.map(item).join("")}</div>`;
+    + `<button class="ngrp ${open?'open':''}" id="navAreasT" aria-expanded="${open}">Áreas<i>›</i></button><div class="nsub" style="${open?'':'display:none'}">${ops.map(item).join("")}</div>`
+    + `<div class="sep"></div>` + item(sec("config"));
   $("#nav").querySelectorAll("a[data-go]").forEach(a=>a.onclick=e=>{ e.preventDefault(); go(a.dataset.go); });
   $("#navAreasT").onclick=()=>{ state.navAreas=!open; scheduleSaveSettings(); renderNav(); };
   const g=$("#goCfg"); if(g)g.classList.toggle("on",state.view==="config");
@@ -384,6 +390,7 @@ else if(state.view==='proyectos') $("#crumb").innerHTML=proyCrumb();
   else if(state.view==="proyectos") c.innerHTML=viewProyectos();
 else if(state.view==="config") c.innerHTML=viewConfig();
   else if(state.view==="mesa") c.innerHTML=viewMesa();
+  else if(state.view==="reuniones") c.innerHTML=viewReunionesAll();
   else if(state.view==="calendario"){ c.innerHTML=viewCalendario(); if(!state.calEditing)paintCalendar(); }
   else if(OPS_ENABLED.includes(state.view)) c.innerHTML=sectionView(state.view);
   else c.innerHTML=viewPlaceholder(sec);
@@ -518,6 +525,20 @@ function viewDashboard(){
     return `<button class="acard" data-act="goCard" data-id="${x.id}" style="--ac:${AC[x.id]||'var(--accent)'}"><div class="ah"><span class="aico">${x.ic}</span>${urg?`<span class="aurg">${urg} urgente${urg===1?'':'s'}</span>`:''}</div><b>${esc(x.label)}</b><span class="as">${al.length?`${done} de ${al.length} completadas${ov?` · <span style="color:var(--red-tx);font-weight:600">${ov} vencida${ov===1?'':'s'}</span>`:''}`:'Sin tareas todavía'}</span><div class="abar"><i style="width:${pct}%"></i></div></button>`;
   }).join("");
   return `${kpis}<div class="home-grid">${att}<div class="hside">${homeCalendar()}${fechas}${accesos}</div></div><div class="hsec-h">Áreas</div><div class="areas">${areas}</div>`;
+}
+function viewReunionesAll(){
+  const t0=today(), areaName=id=>{ const s=SECTIONS.find(x=>x.id===id); return s?s.label:(id||'Sin área'); };
+  const fRe=state.reuAllArea||"", q=(state.reuAllQ||"").toLowerCase();
+  const all=state.reuniones.filter(r=>(!fRe||r.area===fRe)&&(!q||((r.titulo||'')+' '+(r.temas||'')+' '+(r.participantes||'')).toLowerCase().includes(q)));
+  const prox=all.filter(r=>(r.fecha||'')>=t0||(r.proxima&&r.proxima>=t0)).sort((x,y)=>((x.fecha>=t0?x.fecha:x.proxima)||'').localeCompare((y.fecha>=t0?y.fecha:y.proxima)||''));
+  const hist=all.filter(r=>!prox.includes(r)).sort((x,y)=>(y.fecha||'').localeCompare(x.fecha||''));
+  const row=r=>{ const ab=(r.compromisos||[]).filter(c=>!c.done).length, tot=(r.compromisos||[]).length; const d=r.fecha?new Date(r.fecha+"T12:00"):null;
+    const titulo=r.titulo||((foroById(r.tipo)||{}).label)||'Reunión';
+    return `<button class="att" data-act="homeReu" data-id="${r.id}" style="width:100%;border:0;background:none;text-align:left;cursor:pointer"><span class="aic" style="flex-direction:column;line-height:1;width:44px;height:44px"><b style="font-size:1.1em">${d?d.getDate():'–'}</b><small style="font-size:.7em">${d?["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][d.getMonth()]:''}</small></span><div class="am"><div class="at">${esc(titulo)}</div><div class="as">${esc(areaName(r.area))}${r.proxima?` · Próxima: ${esc(r.proxima.split('-').reverse().slice(0,2).join('/'))}`:''}</div></div>${tot?`<span class="tag" style="font-size:.82em;padding:3px 9px;border-radius:20px;background:${ab?'var(--orange-soft)':'var(--green-soft)'};color:${ab?'var(--orange-tx)':'var(--green-tx)'};font-weight:700;white-space:nowrap">${ab?ab+' de '+tot+' compromisos abiertos':'Compromisos cumplidos'}</span>`:''}</button>`; };
+  const opts=NAV_AREAS.map(id=>`<option value="${id}" ${fRe===id?'selected':''}>${esc(areaName(id))}</option>`).join("");
+  const toolbar=`<div class="toolbar"><select class="inp" data-act="reuAllArea" aria-label="Filtrar por área"><option value="">Todas las áreas</option>${opts}</select><input class="inp" data-act="reuAllQ" data-ev="input" placeholder="Buscar reuniones…" value="${esc(state.reuAllQ||'')}" style="min-width:200px"><div class="spacer"></div><select class="inp" id="reuNewArea" aria-label="Área de la nueva reunión">${NAV_AREAS.map(id=>`<option value="${id}" ${fRe===id?'selected':''}>${esc(areaName(id))}</option>`).join("")}</select><button class="btn-primary" data-act="reuNewAll">＋ Registrar reunión</button></div>`;
+  const card=(h,list,empty)=>`<div class="hcard" style="margin-bottom:18px"><div class="hcard-h"><h3>${h}</h3><span style="color:var(--tx-dim);font-weight:600">${list.length}</span></div>${list.length?list.map(row).join(""):`<div class="hempty">${empty}</div>`}</div>`;
+  return toolbar+card("Próximas",prox,"No hay reuniones agendadas.")+card("Historial",hist,"Todavía no hay reuniones registradas.");
 }
 function viewPlaceholder(sec){ return `<div class="placeholder"><div class="pico">${sec?sec.ic:'•'}</div><h2>${esc(sec?sec.label:'')}</h2><p>Esta sección todavía no tiene contenido. La armamos cuando definamos qué necesitás acá.</p></div>`; }
 function optionList(arr,sel,empty){ return `<option value="">${empty}</option>`+arr.map(a=>`<option value="${esc(a)}" ${a===sel?'selected':''}>${esc(a)}</option>`).join(""); }
@@ -2800,6 +2821,9 @@ const ACTIONS = {
   finExportXlsx:()=>exportFinXlsx(),
   finExportPdf:()=>exportFinPdf(),
   reuNew:(el)=>addReunion(el.dataset.id),
+  reuNewAll:()=>{ const ar=($("#reuNewArea")||{}).value||'admin'; go(ar); if(ar!=='mesa')state.secTab='reu'; addReunion(ar); },
+  reuAllArea:(el)=>{ state.reuAllArea=el.value; render(); },
+  reuAllQ:(el)=>{ state.reuAllQ=el.value; clearTimeout(timers.reuQ); timers.reuQ=setTimeout(()=>{ render(); const i=document.querySelector('[data-act=reuAllQ]'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },350); },
   reuOpen:(el)=>{ state.reuSel=el.dataset.id; render(); },
   reuBack:()=>{ state.reuSel=null; render(); },
   reuDel:(el)=>{ const id=el.dataset.id; state.reuniones=state.reuniones.filter(x=>x.id!==id); deleteReuDb(id); state.reuSel=null; render(); },
