@@ -42,15 +42,14 @@ export async function onRequest({ request, env, params }) {
       return json({ error: "Método no soportado" }, 405);
     }
 
+    // Copia completa de todo (la usa el respaldo semanal). Acepta GET.
+    if (accion === "export") {
+      const { results } = await env.DB.prepare(`SELECT tabla, id, data, actualizado FROM filas`).all();
+      return json({ app: "Organizador de tareas", exportado: new Date().toISOString(), filas: results || [] });
+    }
     if (request.method !== "POST") return json({ error: "Método no soportado" }, 405);
     const body = await request.json().catch(() => ({}));
     if (accion === "me") return json({ email });
-
-    // Copia completa de todo (la usa el respaldo semanal).
-    if (accion === "export") {
-      const { results } = await env.DB.prepare(`SELECT tabla, id, data, actualizado FROM filas`).all();
-      return json({ exportado: new Date().toISOString(), filas: results || [] });
-    }
 
     const tabla = body.table;
     if (!TABLA.test(tabla || "")) return json({ error: "Tabla inválida" }, 400);
