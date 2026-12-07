@@ -50,8 +50,9 @@ function foroById(id){ return foros().find(f=>f.id===id)||null; }
 
 /* ---------- Paletas ---------- */
 const PALETTES = {
-  claro:{ name:"Claro", vars:{"--bg":"#f4f6f4","--panel":"#ffffff","--panel-2":"#f8faf9","--hover":"#f3f7f6","--sidebar":"#0f6e6a","--sidebar-2":"#0c5c58","--sidebar-tx":"#e3efee","--sidebar-tx-dim":"#9fc9c6","--line":"#dce4e3","--line-2":"#ebf0ef","--tx":"#12211f","--tx-dim":"#55655f","--tx-faint":"#8a9893","--accent":"#0f6e6a","--accent-soft":"#e3efee"} },
-  oscuro:{ name:"Oscuro", vars:{"--bg":"#101615","--panel":"#171f1e","--panel-2":"#1b2423","--hover":"#1d2726","--sidebar":"#2fa39c","--sidebar-2":"#258a84","--sidebar-tx":"#e8efed","--sidebar-tx-dim":"#a3b1ad","--line":"#293432","--line-2":"#222c2b","--tx":"#e8efed","--tx-dim":"#a3b1ad","--tx-faint":"#6f7e7a","--accent":"#2fa39c","--accent-soft":"#17302e",
+  claro:{ name:"Azul y ocre", vars:{"--bg":"#f5f7fa","--panel":"#ffffff","--panel-2":"#f8fafc","--hover":"#f1f4f9","--sidebar":"#2f4b78","--sidebar-2":"#2a436b","--sidebar-tx":"#e6ecf5","--sidebar-tx-dim":"#a9bad4","--line":"#e2e7ef","--line-2":"#edf1f6","--tx":"#1f2b45","--tx-dim":"#5d6779","--tx-faint":"#8b94a5","--accent":"#2f4b78","--accent-soft":"#e6edf7","--ochre":"#d6a84a","--ochre-soft":"#f8efd9","--blue":"#6f93c9","--blue-soft":"#e6edf7","--orange":"#c9953a","--orange-soft":"#f8efd9","--orange-tx":"#7a5a14","--green":"#4fa79b","--green-soft":"#e2f2ef","--green-tx":"#2c6b62","--red":"#b5494b","--red-soft":"#f6e4e4","--red-tx":"#8f3a3c","--st-urg":"#b5494b"} },
+  verde:{ name:"Verde (anterior)", vars:{"--bg":"#f4f6f4","--panel":"#ffffff","--panel-2":"#f8faf9","--hover":"#f3f7f6","--sidebar":"#0f6e6a","--sidebar-2":"#0c5c58","--sidebar-tx":"#e3efee","--sidebar-tx-dim":"#9fc9c6","--line":"#dce4e3","--line-2":"#ebf0ef","--tx":"#12211f","--tx-dim":"#55655f","--tx-faint":"#8a9893","--accent":"#0f6e6a","--accent-soft":"#e3efee"} },
+  oscuro:{ name:"Oscuro", vars:{"--bg":"#101615","--panel":"#171f1e","--panel-2":"#1b2423","--hover":"#1d2726","--sidebar":"#1b2a44","--sidebar-2":"#22355a","--sidebar-tx":"#e8efed","--sidebar-tx-dim":"#a3b1ad","--line":"#293432","--line-2":"#222c2b","--tx":"#e8efed","--tx-dim":"#a3b1ad","--tx-faint":"#6f7e7a","--accent":"#8eaedb","--accent-soft":"#1e2c44","--ochre":"#e0b65c","--ochre-soft":"#3a3122",
     "--blue":"#6c9ce3","--blue-soft":"#1b2a3f","--orange":"#e8a54a","--orange-soft":"#33291a","--orange-tx":"#e8a54a","--green":"#4cc28c","--green-soft":"#16302a","--green-tx":"#4cc28c","--red":"#ec6b62","--red-soft":"#3a2120","--red-tx":"#f19a93","--gray-soft":"#232d2c","--st-urg":"#ec6b62",
     "--p-sin-fg":"#8fb4ec","--p-sin-bg":"#1b2a3f","--p-proc-fg":"#e8a54a","--p-proc-bg":"#33291a","--p-comp-fg":"#4cc28c","--p-comp-bg":"#16302a","--p-desc-fg":"#a3b1ad","--p-desc-bg":"#232d2c","--shadow":"none"} },
   grafito:{ name:"Grafito", vars:{"--bg":"#f4f5f7","--panel":"#ffffff","--panel-2":"#fafbfc","--hover":"#fafbfd","--sidebar":"#21262e","--sidebar-2":"#2a313b","--sidebar-tx":"#b8c0cc","--sidebar-tx-dim":"#79828f","--line":"#e4e7eb","--line-2":"#eef0f3","--tx":"#1f2430","--tx-dim":"#6b7280","--tx-faint":"#9aa1ac","--accent":"#4c5bd4","--accent-soft":"#eceefb"} },
@@ -451,6 +452,28 @@ function upcomingDates(){
   return out.sort((a,b)=>a.d<b.d?-1:1);
 }
 function kpiBar(parts){ const tot=parts.reduce((n,p)=>n+p[0],0)||1; return `<div class="kbar">${parts.filter(p=>p[0]>0).map(p=>`<i style="width:${p[0]/tot*100}%;background:${p[1]}"></i>`).join("")}</div>`; }
+function homeCalendar(){
+  const t0=today();
+  const base=state.hcalM||t0.slice(0,7); const [y,m]=base.split("-").map(Number);
+  const first=new Date(y,m-1,1), off=(first.getDay()+6)%7, days=new Date(y,m,0).getDate();
+  const pad=n=>String(n).padStart(2,"0"), iso=d=>`${y}-${pad(m)}-${pad(d)}`;
+  const items=d=>{ const o=[];
+    state.tasks.filter(t=>isOpen(t)&&t.due===d).forEach(t=>o.push({c:t.due<t0?'var(--red)':'var(--accent)',t:t.title,s:taskCode(t),act:'open',id:t.id}));
+    state.reuniones.filter(r=>r.fecha===d||r.proxima===d).forEach(r=>o.push({c:'var(--blue)',t:r.titulo||'Reunión',s:'Reunión',act:'homeReu',id:r.id}));
+    state.eventos.filter(e=>e.fecha===d).forEach(e=>o.push({c:'var(--ochre,#d6a84a)',t:e.titulo||'Evento',s:e.inicio?e.inicio+(e.fin?'–'+e.fin:''):'Todo el día',act:'goCard',id:'cal'}));
+    state.vencimientos.filter(v=>v.status!=='ok'&&v.due===d).forEach(v=>o.push({c:'var(--orange)',t:v.concepto||'Vencimiento',s:'Vencimiento',act:'homeVenc',id:v.area}));
+    return o; };
+  const MES=["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
+  let cells=""; for(let i=0;i<off;i++) cells+='<span class="hc-d hc-x"></span>';
+  for(let d=1; d<=days; d++){ const f=iso(d), it=items(f), sel=(state.hcalSel||t0)===f;
+    cells+=`<button class="hc-d${f===t0?' hc-hoy':''}${sel?' hc-sel':''}" data-act="hcalDay" data-id="${f}" aria-label="${d} de ${MES[m-1]}${it.length?', '+it.length+' pendientes':''}"><span>${d}</span><span class="hc-dots">${it.slice(0,4).map(x=>`<i style="background:${x.c}"></i>`).join("")}</span></button>`; }
+  const sd=state.hcalSel||t0, list=items(sd), dd=new Date(sd+"T12:00");
+  const DIAS=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+  const lis=list.length?list.map(x=>`<button class="hc-it" data-act="${x.act}" data-id="${esc(x.id||'')}"><i style="background:${x.c}"></i><span class="hc-t">${esc(x.t)}</span><span class="hc-s">${esc(x.s||'')}</span></button>`).join(""):`<div class="hc-empty">Nada para este día.</div>`;
+  return `<div class="hcard hcal"><div class="hcard-h"><h3>Calendario</h3><div class="hc-nav"><button class="btn-ghost btn-sm" data-act="hcalNav" data-id="-1" aria-label="Mes anterior">‹</button><b>${MES[m-1]} ${y}</b><button class="btn-ghost btn-sm" data-act="hcalNav" data-id="1" aria-label="Mes siguiente">›</button></div></div>
+    <div class="hc-grid">${["L","M","M","J","V","S","D"].map(x=>`<span class="hc-w">${x}</span>`).join("")}${cells}</div>
+    <div class="hc-day"><div class="hc-dt">${DIAS[dd.getDay()]} ${dd.getDate()}</div>${lis}</div></div>`;
+}
 function viewDashboard(){
   const open=state.tasks.filter(isOpen), over=open.filter(t=>t.due&&t.due<today()), proc=open.filter(t=>t.status==='proc');
   const pnO=proc.filter(t=>!over.includes(t)).length;
@@ -488,13 +511,13 @@ function viewDashboard(){
   const scs=state.shortcuts.filter(x=>(x.section||"dashboard")==="dashboard");
   const accesos=`<div class="hcard"><div class="hcard-h"><h3>Accesos directos</h3><button class="btn-ghost btn-sm" data-act="goCard" data-id="config">Editar</button></div>${scs.length?`<div class="hsc">${scs.map(x=>`<a href="${esc(x.url||'#')}" target="_blank" rel="noopener"><span>${esc(x.ic)}</span>${esc(x.label)}</a>`).join("")}</div>`:`<div class="hempty" style="text-align:left;padding:14px 20px">Agregá accesos directos desde Configuración.</div>`}</div>`;
   // áreas
-  const AC={admin:'#3a74c9',calidad:'#2e9e6b',logistica:'#d98a1b',sistemas:'#7b5fd0',leex:'#0f6e6a'};
+  const AC={admin:'#6f93c9',calidad:'#4fa79b',logistica:'#c9953a',sistemas:'#8a7cc4',leex:'#2f4b78'};
   const areas=SECTIONS.filter(x=>OPS_ENABLED.includes(x.id)).map(x=>{
     const ar=SECTION_AREAS[x.id]||[], al=state.tasks.filter(t=>ar.includes(t.area)), done=al.filter(t=>t.status==='comp').length, urg=al.filter(t=>isOpen(t)&&isUrg(t)).length, ov=al.filter(t=>isOpen(t)&&t.due&&t.due<today()).length;
     const pct=al.length?Math.round(done/al.length*100):0;
     return `<button class="acard" data-act="goCard" data-id="${x.id}" style="--ac:${AC[x.id]||'var(--accent)'}"><div class="ah"><span class="aico">${x.ic}</span>${urg?`<span class="aurg">${urg} urgente${urg===1?'':'s'}</span>`:''}</div><b>${esc(x.label)}</b><span class="as">${al.length?`${done} de ${al.length} completadas${ov?` · <span style="color:var(--red-tx);font-weight:600">${ov} vencida${ov===1?'':'s'}</span>`:''}`:'Sin tareas todavía'}</span><div class="abar"><i style="width:${pct}%"></i></div></button>`;
   }).join("");
-  return `${kpis}<div class="home-grid">${att}<div class="hside">${fechas}${accesos}</div></div><div class="hsec-h">Áreas</div><div class="areas">${areas}</div>`;
+  return `${kpis}<div class="home-grid">${att}<div class="hside">${homeCalendar()}${fechas}${accesos}</div></div><div class="hsec-h">Áreas</div><div class="areas">${areas}</div>`;
 }
 function viewPlaceholder(sec){ return `<div class="placeholder"><div class="pico">${sec?sec.ic:'•'}</div><h2>${esc(sec?sec.label:'')}</h2><p>Esta sección todavía no tiene contenido. La armamos cuando definamos qué necesitás acá.</p></div>`; }
 function optionList(arr,sel,empty){ return `<option value="">${empty}</option>`+arr.map(a=>`<option value="${esc(a)}" ${a===sel?'selected':''}>${esc(a)}</option>`).join(""); }
@@ -2720,6 +2743,8 @@ const ACTIONS = {
   lgroup:(el)=>{ state.lgroup=el.value; paintTasks(); },
   exportTasksXlsx:()=>exportTasksXlsx(),
   homeTab:(el)=>{ state.homeTab=el.dataset.id; render(); },
+  hcalDay:(el)=>{ state.hcalSel=el.dataset.id; render(); },
+  hcalNav:(el)=>{ const b=state.hcalM||today().slice(0,7); const [y,m]=b.split("-").map(Number); const d=new Date(y,m-1+(+el.dataset.id),1); state.hcalM=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); render(); },
   homeDone:(el)=>{ const t=taskById(el.dataset.id); if(!t)return; setField(t.id,'status','comp'); toast(taskCode(t)+" completada"); },
   homeReu:(el)=>{ const r=getReu(el.dataset.id); if(!r)return; go(r.area==='mesa'?'mesa':r.area); if(r.area!=='mesa')state.secTab='reu'; state.reuSel=r.id; render(); },
   homeVenc:(el)=>{ go(el.dataset.id); state.secTab='venc'; render(); },

@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Tareas">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,600;0,8..60,700;1,8..60,600&display=swap" rel="stylesheet">
 <style>
   :root{
     --scale:1;
@@ -1003,6 +1003,49 @@
     .att .atag{ margin-left:52px; }
     .hsc{ grid-template-columns:1fr; }
   }
+
+  /* ================================================================
+     ESTÉTICA «AZUL Y OCRE» (opción E) — pisa lo anterior
+     ================================================================ */
+  :root{ --serif:"Source Serif 4",Georgia,serif; }
+  .sidebar{ background:var(--sidebar); color:var(--sidebar-tx); border-right-color:transparent; }
+  .brand .dot{ background:var(--ochre,#d6a84a); color:#1f2b45; }
+  .brand b{ color:#fff; font-family:var(--serif); font-size:1.18em; } .brand span{ color:var(--sidebar-tx-dim); }
+  .nav a{ color:var(--sidebar-tx); }
+  .nav a:hover{ background:rgba(255,255,255,.08); color:#fff; }
+  .nav a.active{ background:rgba(255,255,255,.13); color:#fff; box-shadow:inset 3px 0 0 var(--ochre,#d6a84a); }
+  .nav .ngrp,.nav .ngrp i{ color:var(--sidebar-tx-dim); }
+  .nav .sep{ background:rgba(255,255,255,.14); }
+  .side-foot{ border-top-color:rgba(255,255,255,.14); color:var(--sidebar-tx-dim); }
+  .sf-seg{ border-color:rgba(255,255,255,.18); }
+  .sf-seg button{ color:var(--sidebar-tx); } .sf-seg button:hover{ background:rgba(255,255,255,.08); color:#fff; }
+  .sf-seg button.on{ background:rgba(255,255,255,.16); color:#fff; }
+  .sf-user,.sf-user *{ color:var(--sidebar-tx); }
+  .side-foot button:not(.on){ color:var(--sidebar-tx); }
+  .topbar h1,.hcard-h h3,.acard b,.kpi .kn{ font-family:var(--serif); }
+  .topbar h1{ color:var(--accent)!important; letter-spacing:-.3px; }
+  body:not(.theme-dark) .topbar h1{ color:#26406b!important; }
+  .hcard-h h3{ font-weight:700; letter-spacing:-.1px; }
+  .hsec-h{ display:flex; align-items:center; gap:12px; letter-spacing:.12em; font-weight:800; color:var(--accent); }
+  .hsec-h::after{ content:""; width:30px; height:3px; border-radius:2px; background:var(--ochre,#d6a84a); }
+  .btn-primary{ background:var(--accent); }
+  /* Calendario del inicio */
+  .hcal .hc-nav{ display:flex; align-items:center; gap:6px; } .hcal .hc-nav b{ min-width:120px; text-align:center; font-size:.95em; }
+  .hc-grid{ display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; padding:12px 14px 4px; }
+  .hc-w{ text-align:center; font-size:.72em; font-weight:800; color:var(--tx-faint); padding-bottom:2px; }
+  .hc-d{ min-height:40px; border:0; border-radius:9px; background:var(--panel-2); color:var(--tx); font:inherit; font-size:.86em; font-weight:600; display:flex; flex-direction:column; justify-content:space-between; align-items:flex-start; padding:4px 6px; cursor:pointer; }
+  .hc-d:hover{ background:var(--hover); outline:1px solid var(--line); }
+  .hc-x{ background:transparent; cursor:default; }
+  .hc-hoy{ background:var(--accent); color:#fff; }
+  .hc-sel{ outline:2px solid var(--ochre,#d6a84a)!important; }
+  .hc-dots{ display:flex; gap:2px; flex-wrap:wrap; } .hc-dots i{ width:6px; height:6px; border-radius:50%; }
+  .hc-day{ padding:8px 14px 14px; } .hc-dt{ font-size:.78em; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:var(--tx-dim); margin:4px 0 6px; }
+  .hc-it{ display:flex; align-items:center; gap:8px; width:100%; border:0; background:none; padding:7px 4px; border-top:1px solid var(--line-2); text-align:left; font:inherit; color:var(--tx); cursor:pointer; }
+  .hc-it:hover{ background:var(--hover); } .hc-it i{ width:8px; height:8px; border-radius:50%; flex:none; }
+  .hc-t{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; } .hc-s{ font-size:.8em; color:var(--tx-dim); white-space:nowrap; }
+  .kpi .kn small,.topbar h1 small,.topbar .crumb{ font-family:"Plus Jakarta Sans","Manrope",system-ui,sans-serif; }
+  .hc-hoy .hc-dots i{ background:var(--ochre,#d6a84a)!important; }
+  .hc-empty{ font-size:.86em; color:var(--tx-dim); padding:6px 4px; }
 </style>
 </head>
 <body>
