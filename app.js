@@ -195,7 +195,7 @@ function serTask(t){
 if(LEGACY_TASKS){ if(isUrg(t)&&o.status==='sin')o.status='urg'; return o; } // sin migración: guardamos como antes
   o.prio=t.prio||null; o.activity=(t.log||[]).slice(-80); return o;
 }
-function serObj(o){ return {id:o.id,user_id:UID,tag:o.tag||"",name:o.name||"",area:o.area||null,owner:o.owner||null,status:o.status||"En curso",indicators:o.indicators||[],plan:o.plan||[],reviews:o.reviews||[]}; }
+function serObj(o){ return {id:o.id,user_id:UID,tag:o.tag||"",name:o.name||"",area:o.area||null,owner:o.owner||null,status:(o.plan&&o.plan.v===2)?OBJ_EST_DB[objStats(o).est]:(o.status||"En curso"),indicators:o.indicators||[],plan:o.plan||[],reviews:o.reviews||[]}; }
 function deTask(r){
   const legacyUrg=r.status==='urg';
   return {id:r.id,n:r.n,proyecto_id:r.proyecto_id||"",fase:r.fase||"",pmeta:r.proy_meta||{},created:r.created||"",title:r.title||"",status:legacyUrg?"sin":(r.status||"sin"),prio:r.prio||(legacyUrg?"alta":""),due:r.due||"",area:r.area||"",resp:r.resp||"",obj:r.obj||"",url:r.url||"",file:r.file||null,files:r.files||[],detail:r.detail||"",recur:r.recur||"",cuad:r.cuad||"",
@@ -236,7 +236,7 @@ function scheduleSaveObj(id){ if(!db())return; clearTimeout(timers["o"+id]); tim
 async function saveObjNow(id){ if(!db())return; const o=getObjById(id); if(!o)return; const {error}=await sb.from("objetivos").upsert(serObj(o)); if(error)toast("No se pudo guardar: "+error.message); }
 async function deleteObjDb(id){ if(!db())return; const {error}=await sb.from("objetivos").delete().eq("id",id); if(error)toast("No se pudo borrar: "+error.message); }
 function scheduleSaveSettings(){ if(!db())return; clearTimeout(timers.settings); timers.settings=setTimeout(saveSettingsNow,500); }
-async function saveSettingsNow(){ if(!db())return; const {error}=await sb.from("settings").upsert({user_id:UID,areas:state.areas,responsables:state.responsables,shortcuts:state.shortcuts,theme:state.theme,prefs:{blkView:state.blkView,bg:state.bg,density:state.density,ui2:state.ui2,scale:state.scale,navAreas:state.navAreas,foros:state.foros,calUrls:state.calUrls,calLayers:state.calLayers,finConceptos:state.finConceptos,finTC:state.finTC},updated_at:new Date().toISOString()}); if(error){ if(/prefs/.test(error.message)){ const {error:e2}=await sb.from("settings").upsert({user_id:UID,areas:state.areas,responsables:state.responsables,shortcuts:state.shortcuts,theme:state.theme,updated_at:new Date().toISOString()}); if(e2)toast("No se pudo guardar config: "+e2.message); } else toast("No se pudo guardar config: "+error.message); } }
+async function saveSettingsNow(){ if(!db())return; const {error}=await sb.from("settings").upsert({user_id:UID,areas:state.areas,responsables:state.responsables,shortcuts:state.shortcuts,theme:state.theme,prefs:{blkView:state.blkView,bg:state.bg,density:state.density,ui2:state.ui2,scale:state.scale,navAreas:state.navAreas,foros:state.foros,calUrls:state.calUrls,calLayers:state.calLayers,finConceptos:state.finConceptos,finTC:state.finTC,objRev:state.objRev},updated_at:new Date().toISOString()}); if(error){ if(/prefs/.test(error.message)){ const {error:e2}=await sb.from("settings").upsert({user_id:UID,areas:state.areas,responsables:state.responsables,shortcuts:state.shortcuts,theme:state.theme,updated_at:new Date().toISOString()}); if(e2)toast("No se pudo guardar config: "+e2.message); } else toast("No se pudo guardar config: "+error.message); } }
 function getVenc(id){ return state.vencimientos.find(v=>v.id===id); }
 function scheduleSaveVenc(id){ if(!db())return; clearTimeout(timers["v"+id]); timers["v"+id]=setTimeout(()=>saveVencNow(id),500); }
 async function saveVencNow(id){ if(!db())return; const v=getVenc(id); if(!v)return; const {error}=await sb.from("vencimientos").upsert(serVenc(v)); if(error)toast("No se pudo guardar: "+error.message); }
@@ -284,7 +284,7 @@ async function loadAll(){
   let st=null;
   { const {data}=await sb.from("settings").select("*").eq("user_id",UID).maybeSingle(); st=data; }
   if(!st){ state.areas=[...DEFAULTS.areas]; state.responsables=[...DEFAULTS.responsables]; state.finConceptos=[...DEFAULTS.finConceptos]; state.finTC=0; state.shortcuts=DEFAULTS.shortcuts.map(s=>({...s})); state.theme=DEFAULTS.theme; await saveSettingsNow(); }
-  else { state.areas=st.areas||[]; state.responsables=st.responsables||[]; state.shortcuts=st.shortcuts||[]; state.theme=st.theme||"bosque"; if(st.prefs&&st.prefs.blkView)state.blkView=st.prefs.blkView; if(st.prefs&&st.prefs.bg)state.bg=st.prefs.bg; if(st.prefs&&st.prefs.density)state.density=st.prefs.density; if(st.prefs&&st.prefs.ui2)state.ui2=true; if(st.prefs&&st.prefs.scale)setScaleTo(st.prefs.scale); if(st.prefs&&st.prefs.navAreas===false)state.navAreas=false; if(st.prefs&&Array.isArray(st.prefs.foros))state.foros=st.prefs.foros; if(st.prefs&&Array.isArray(st.prefs.calUrls))state.calUrls=st.prefs.calUrls; if(st.prefs&&st.prefs.calLayers)state.calLayers={...state.calLayers,...st.prefs.calLayers}; state.finConceptos=(st.prefs&&Array.isArray(st.prefs.finConceptos)&&st.prefs.finConceptos.length)?st.prefs.finConceptos:[...DEFAULTS.finConceptos]; state.finTC=(st.prefs&&typeof st.prefs.finTC==='number')?st.prefs.finTC:0; }
+  else { state.areas=st.areas||[]; state.responsables=st.responsables||[]; state.shortcuts=st.shortcuts||[]; state.theme=st.theme||"bosque"; if(st.prefs&&st.prefs.blkView)state.blkView=st.prefs.blkView; if(st.prefs&&st.prefs.bg)state.bg=st.prefs.bg; if(st.prefs&&st.prefs.density)state.density=st.prefs.density; if(st.prefs&&st.prefs.ui2)state.ui2=true; if(st.prefs&&st.prefs.scale)setScaleTo(st.prefs.scale); if(st.prefs&&st.prefs.navAreas===false)state.navAreas=false; if(st.prefs&&Array.isArray(st.prefs.foros))state.foros=st.prefs.foros; if(st.prefs&&Array.isArray(st.prefs.calUrls))state.calUrls=st.prefs.calUrls; if(st.prefs&&st.prefs.calLayers)state.calLayers={...state.calLayers,...st.prefs.calLayers}; state.finConceptos=(st.prefs&&Array.isArray(st.prefs.finConceptos)&&st.prefs.finConceptos.length)?st.prefs.finConceptos:[...DEFAULTS.finConceptos]; state.finTC=(st.prefs&&typeof st.prefs.finTC==='number')?st.prefs.finTC:0; state.objRev=(st.prefs&&st.prefs.objRev)||{}; }
   // Rediseño 2026: una sola vez pasamos a la paleta nueva y al fondo liso (se puede volver desde Configuración)
   if(!state.ui2){ state.theme=(state.theme==="pizarra")?"oscuro":"claro"; state.bg="plano"; state.ui2=true; scheduleSaveSettings(); }
   applyTheme(state.theme); applyBg(state.bg); applyDensity(state.density);
@@ -371,7 +371,7 @@ function renderNav(){
   $("#navAreasT").onclick=e=>{ e.stopPropagation(); state.navAreasOpen=!open; renderNav(); };
   const g=$("#goCfg"); if(g)g.classList.toggle("on",state.view==="config");
 }
-function go(id){ state.view=id; state.objSel=null; state.proySel=null; state.secTab="tareas"; state.reuSel=null; state.secScEdit=false; document.body.classList.remove("nav-open"); if(drawerId)closeTask(true); render(); scrollTopPage(); }
+function go(id){ state.view=id; state.objSel=null; state.objRevView=false; state.proySel=null; state.secTab="tareas"; state.reuSel=null; state.secScEdit=false; document.body.classList.remove("nav-open"); if(drawerId)closeTask(true); render(); scrollTopPage(); }
 function scrollTopPage(){ const c=$("#content"); if(c)c.scrollTop=0; const m=document.querySelector(".main"); if(m)m.scrollTop=0; }
 function setScaleTo(v){ state.scale=Math.min(1.35,Math.max(.82,+v||1)); document.documentElement.style.setProperty("--scale",state.scale.toFixed(2)); document.querySelectorAll("#fsSeg button").forEach(b=>b.classList.toggle("on",Math.abs(+b.dataset.sc-state.scale)<.01)); }
 function setScale(dir){ setScaleTo(dir===0?1:state.scale+dir*0.1); }
@@ -384,6 +384,7 @@ function render(){
   else if(state.view==='dashboard'){ const hh=new Date().getHours(), sal=hh<13?"Buen día":(hh<20?"Buenas tardes":"Buenas noches"); $("#crumb").innerHTML=state.userFirst?`${sal},<br>${esc(state.userFirst)}.`:sal; }
   else if(state.view==='tareas') $("#crumb").innerHTML="Seguimiento de tareas";
 else if(state.view==='proyectos') $("#crumb").innerHTML=proyCrumb();
+  else if(state.view==='objetivos'&&state.objRevView&&!state.objSel){ $("#crumb").innerHTML=`<span class="crumb">Objetivos / </span>Revisión mensual`; }
   else if(state.view==='objetivos'){ const o=state.objSel?getObjById(state.objSel):null; $("#crumb").innerHTML=o?`<span class="crumb">Objetivos / </span>${esc(o.tag)}`:`Objetivos`; }
   else $("#crumb").innerHTML=`${esc(sec?sec.label:'')}`;
   crumbSub(); topActions();
@@ -399,7 +400,7 @@ else if(state.view==="config") c.innerHTML=viewConfig();
   else if(OPS_ENABLED.includes(state.view)) c.innerHTML=sectionView(state.view);
   else c.innerHTML=viewPlaceholder(sec);
   bindContent();
-  c.querySelectorAll('.mn-notas').forEach(growTa);
+  c.querySelectorAll('.mn-notas,.og-name').forEach(growTa);
   animateCounters(c);
   syncDock();
 }
@@ -529,7 +530,7 @@ function viewDashboard(){
     const pct=al.length?Math.round(done/al.length*100):0;
     return `<button class="acard" data-act="goCard" data-id="${x.id}" style="--ac:${AC[x.id]||'var(--accent)'}"><div class="ah"><span class="aico">${x.ic}</span>${urg?`<span class="aurg">${urg} urgente${urg===1?'':'s'}</span>`:''}</div><b>${esc(x.label)}</b><span class="as">${al.length?`${done} de ${al.length} completadas${ov?` · <span style="color:var(--red-tx);font-weight:600">${ov} vencida${ov===1?'':'s'}</span>`:''}`:'Sin tareas todavía'}</span><div class="abar"><i style="width:${pct}%"></i></div></button>`;
   }).join("");
-  return `${kpis}<div class="home-grid">${att}<div class="hside">${homeCalendar()}${fechas}${accesos}</div></div>${homePospuestas()}${homeProyectos()}<div class="hsec-h">Áreas</div><div class="areas">${areas}</div>`;
+  return `${kpis}<div class="home-grid">${att}<div class="hside">${homeCalendar()}${fechas}${accesos}</div></div>${homeObjetivos()}${homePospuestas()}${homeProyectos()}<div class="hsec-h">Áreas</div><div class="areas">${areas}</div>`;
 }
 /* Tareas que se vienen posponiendo (5 veces o más): para decidir si se hacen, se delegan o se descartan */
 const POSP_MIN=5;
@@ -703,6 +704,7 @@ function filtered(ignore=[]){
     if(f.estado&&t.status!==f.estado)return false;
     if(f.area&&t.area!==f.area)return false;
 if(f.proy&&t.proyecto_id!==f.proy)return false;
+    if(f.obj&&t.obj!==f.obj)return false;
     if(f.resp&&t.resp!==f.resp)return false;
     if(f.prio&&!isUrg(t))return false;
     if(f.mine&&!isMine(t))return false;
@@ -1684,7 +1686,7 @@ function closeModal(){ $("#overlay").classList.remove("show"); modalId=null; if(
 /* ============================================================
    OBJETIVOS
    ============================================================ */
-function objAvance(o){ let sched=0,done=0; (o&&o.plan||[]).forEach(a=>Object.values((a&&a.months)||{}).forEach(v=>{ if(v){sched++; if(v==='cump')done++;} })); return sched?Math.round(done/sched*100):0; }
+/* objAvance: ver OBJETIVOS (acciones por mes) al final */
 function objStatusBadge(s){ const m=OBJ_STATUS.find(x=>x[0]===s)||OBJ_STATUS[0]; return `<span style="display:inline-flex;align-items:center;gap:6px;background:${m[2]};color:${m[1]};border-radius:20px;padding:3px 10px;font-size:.92em;font-weight:600"><span style="width:7px;height:7px;border-radius:50%;background:currentColor"></span>${s}</span>`; }
 function avanceColor(p){ return p>=75?"#1D9E75":(p>=40?"#BA7517":(p>0?"#D85A30":"#b4b2a9")); }
 function avanceRing(p){
@@ -1699,33 +1701,6 @@ function avanceRing(p){
   </div>`;
 }
 
-function objList(){
-  const list=state.objetivos.filter(o=>!state.objFilterArea||o.area===state.objFilterArea);
-  const prom=list.length?Math.round(list.reduce((n,o)=>n+objAvance(o),0)/list.length):0;
-  const rows=list.map(o=>{ const av=objAvance(o), meta=[o.area,o.owner].filter(Boolean).map(esc);
-    return `<button class="ob-row" data-act="openObj" data-id="${o.id}"><span class="ob-pct" style="--oc:${avanceColor(av)}">${av}<small>%</small></span>
-<div class="ob-m"><div class="ob-t">${o.tag?`<span class="tag">${esc(o.tag)}</span>`:''}${esc(o.name||'(sin nombre)')}</div><div class="ob-s">${meta.join(' · ')||'<span style="color:var(--tx-faint)">Sin área ni responsable</span>'}</div><div class="ob-bar"><i style="width:${av}%;background:${avanceColor(av)}"></i></div></div>
-<span class="ob-st">${objStatusBadge(o.status)}</span><span class="ob-go">→</span></button>`; }).join("");
-  return `<div class="toolbar">
-    <div class="filters"><select data-act="objArea">${optionList(state.areas,state.objFilterArea,"Todas las áreas")}</select></div>
-    <span class="ob-sum">${list.length} objetivo${list.length===1?'':'s'} · avance promedio <b>${prom}%</b></span>
-    <div class="spacer"></div><button class="btn-primary" data-act="addObj">＋ Nuevo objetivo</button>
-  </div>
-  <div class="ob-list">${rows||'<div class="hempty">No hay objetivos en esta área. Creá uno nuevo.</div>'}</div>`;
-}
-function objDetail(o){
-  if(!o)return objList();
-  return `<button class="btn-ghost" data-act="backObj" style="margin-bottom:14px">← Volver a objetivos</button>
-  <div class="scard">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px"><span class="tag">${esc(o.tag)}</span><input data-act="objF" data-f="name" value="${esc(o.name)}" style="flex:1;border:0;font-size:1.3em;font-weight:600;outline:none;font-family:inherit;color:var(--tx);background:transparent"></div>
-    <div class="m-grid" style="grid-template-columns:repeat(3,1fr)">
-      <div class="m-field"><label>Área</label><select data-act="objF" data-f="area">${optionList(state.areas,o.area,"— sin área —")}</select></div>
-      <div class="m-field"><label>Responsable del objetivo</label><select data-act="objF" data-f="owner">${optionList(state.responsables,o.owner,"— sin asignar —")}</select></div>
-      <div class="m-field"><label>Estado actual</label><select data-act="objF" data-f="status">${OBJ_STATUS.map(s=>`<option ${s[0]===o.status?'selected':''}>${s[0]}</option>`).join("")}</select></div>
-    </div>
-  </div>
-  ${indicatorsSection(o)}${planSection(o)}${linkedTasksSection(o)}${reviewSection(o)}`;
-}
 function indicatorsSection(o){
   const rows=o.indicators.map((ind,i)=>`<tr>
     <td><input value="${esc(ind.name)}" data-act="ind" data-i="${i}" data-f="name" placeholder="Nombre del indicador"></td>
@@ -2803,7 +2778,7 @@ const ACTIONS = {
   bg:(el)=>{ applyBg(el.dataset.k); scheduleSaveSettings(); render(); },
   density:(el)=>{ applyDensity(el.dataset.k); scheduleSaveSettings(); render(); },
   cardFilter:(el,e)=>{ if(e)e.stopPropagation(); const k=el.dataset.k,v=el.dataset.v,f=state.filters; const on=f[k]===v; f.estado="";f.venc=""; if(!on)f[k]=v; if(k==='estado'&&v==='comp'&&!on)state.showDone=true; syncFilterSelects(); paintTasks(); },
-  clearFilters:()=>{ state.filters={estado:"",area:"",resp:"",venc:"",q:"",prio:"",mine:"",proy:""}; render(); },
+  clearFilters:()=>{ state.filters={estado:"",area:"",resp:"",venc:"",q:"",prio:"",mine:"",proy:"",obj:""}; render(); },
   filter:(el)=>{ state.filters[el.dataset.id]=el.value; if(el.tagName==='SELECT')el.classList.toggle('set',!!el.value); paintTasks(); },
   fchip:(el)=>{ const k=el.dataset.k; state.filters[k]=state.filters[k]?'':'1'; el.classList.toggle('on',!!state.filters[k]); paintTasks(); },
   lgroup:(el)=>{ state.lgroup=el.value; paintTasks(); },
@@ -2965,7 +2940,7 @@ const ACTIONS = {
 /* fix: objF for name should not re-render (perdería foco). Re-render solo para selects. */
 ACTIONS.objF=(el)=>{ const o=getObjById(state.objSel); o[el.dataset.f]=el.value; scheduleSaveObj(o.id); if(el.tagName==="SELECT")render(); };
 
-function openObj(id){ state.view='objetivos'; state.objSel=id; state.objReviewMonth=CUR; state.justSavedReview=null; render(); }
+function openObj(id){ state.view='objetivos'; state.objRevView=false; state.objSel=id; state.objReviewMonth=CUR; state.justSavedReview=null; render(); }
 function addObjetivo(){ const o=newObjetivo("OBJ"+(state.objetivos.length+1),"Nuevo objetivo"); state.objetivos.push(o); saveObjNow(o.id); openObj(o.id); }
 function saveReview(){
   const o=getObjById(state.objSel); const ym=state.objReviewMonth||CUR;
@@ -3660,4 +3635,222 @@ Object.assign(ACTIONS,{
   minTasks:()=>{ const r=curReu(); if(!r)return; const idx=(r.compromisos||[]).map((c,i)=>[c,i]).filter(([c])=>c.t.trim()&&canTask(r,c)&&!(c.taskId&&state.tasks.some(t=>t.id===c.taskId))).map(([,i])=>i);
     if(!idx.length){ toast(r.area==='mesa'?"No hay compromisos tuyos pendientes de pasar a tarea (asignate como responsable).":"No hay compromisos pendientes de pasar a tarea."); return; }
     idx.forEach(i=>taskFromCompromiso(i)); toast(`${idx.length} tarea${idx.length===1?'':'s'} creada${idx.length===1?'':'s'} en Seguimiento`); },
+});
+
+/* ============================================================
+   OBJETIVOS — lista de acciones por mes (formato simple)
+   El plan nuevo se guarda en la misma columna «plan» como
+   {v:2, acciones:[…], proyecto_id, legacy:[grilla vieja]}.
+   Acción: {id,t,resp,mes:'YYYY-MM',done,rec,doneM:{ym:true},taskId,taskIds:{ym:id},orig}
+   Revisión mensual: o.reviews[{month,sem:'g'|'o'|'r',nota}] y
+   el cierre del mes en la configuración (prefs.objRev).
+   ============================================================ */
+if(!state.objRev) state.objRev={};
+Object.assign(state,{objRevView:false,objRevFilt:"",objFold:{},objAddM:""});
+const addM=(ym,n)=>{ let [y,m]=ym.split("-").map(Number); m+=n; while(m>12){m-=12;y++;} while(m<1){m+=12;y--;} return y+"-"+String(m).padStart(2,"0"); };
+const lastDayOf=ym=>{ const [y,m]=ym.split("-").map(Number); return ym+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0"); };
+const mesNombre=ym=>MONTHS_ES[+ym.split("-")[1]-1];
+function objP(o){
+  if(o.plan&&!Array.isArray(o.plan)&&o.plan.v===2){ o.plan.acciones=o.plan.acciones||[]; return o.plan; }
+  const old=Array.isArray(o.plan)?o.plan:[], acc=[];
+  old.forEach(a=>{ if(!a)return; const ms=Object.entries(a.months||{}).filter(([,v])=>v).sort((x,y)=>x[0].localeCompare(y[0]));
+    if(!ms.length&&!(a.name||"").trim())return;
+    const pend=ms.find(([,v])=>v!=="cump");
+    acc.push({id:newId(),t:a.name||"",resp:a.resp||"",mes:pend?pend[0]:(ms.length?ms[ms.length-1][0]:CUR),done:ms.length>0&&!pend,rec:false}); });
+  o.plan={v:2,acciones:acc,proyecto_id:"",legacy:old};
+  return o.plan;
+}
+const accTaskId=(a,m)=>a.rec?((a.taskIds||{})[m]||""):(a.taskId||"");
+function accDone(a,m){ const t=taskById(accTaskId(a,m)); if(t) return t.status==="comp"; return a.rec?!!(a.doneM||{})[m]:!!a.done; }
+function objInst(o){
+  const out=[];
+  objP(o).acciones.forEach(a=>{
+    if(a.rec){ let i=MONTHS.indexOf(a.mes); if(i<0)i=a.mes<MONTHS[0]?0:MONTHS.length; MONTHS.slice(i).forEach(m=>out.push({a,m,done:accDone(a,m)})); }
+    else out.push({a,m:a.mes||CUR,done:accDone(a,a.mes)});
+  });
+  return out;
+}
+function objStats(o){
+  const I=objInst(o), cm=currentYM(), tot=I.length, done=I.filter(x=>x.done).length;
+  const due=I.filter(x=>x.m<=cm).length, late=I.filter(x=>!x.done&&x.m<cm).length;
+  const est=!tot?"sin":done===tot?"ok":late?"late":"fecha";
+  return {tot,done,late,pct:tot?Math.round(done/tot*100):0,esp:tot?Math.round(due/tot*100):0,est,mes:I.filter(x=>x.m===cm)};
+}
+const OBJ_EST={sin:["Sin plan","gray"],ok:["Cumplido","g"],late:["Atrasado","o"],fecha:["En fecha","b"]};
+const OBJ_EST_DB={sin:"Sin iniciar",ok:"Cumplido",late:"En riesgo",fecha:"En curso"};
+function objAvance(o){ return objStats(o).pct; }
+function objRevOf(o,ym){ return (o.reviews||[]).find(r=>r.month===ym)||null; }
+function objRevTxt(r){ return r.nota||r.decisiones||r.proximo||r.logros||""; }
+const SEM={g:["Bien","var(--green)"],o:["Con demoras","var(--orange)"],r:["Trabado","var(--red)"]};
+function objSave(o){ scheduleSaveObj(o.id); }
+
+/* ---------- lista ---------- */
+function objList(){
+  if(state.objRevView) return objRevision();
+  const list=state.objetivos.filter(o=>!state.objFilterArea||o.area===state.objFilterArea);
+  const cm=currentYM(), prom=list.length?Math.round(list.reduce((n,o)=>n+objAvance(o),0)/list.length):0;
+  const sinRev=state.objetivos.filter(o=>!objRevOf(o,cm)).length;
+  const rows=list.map(o=>{ const s=objStats(o), e=OBJ_EST[s.est], p=objP(o), pr=p.proyecto_id&&proyById(p.proyecto_id), rv=objRevOf(o,cm), meta=[o.area,o.owner].filter(Boolean).map(esc);
+    const al=[]; if(s.late) al.push(`<span class="ob-al r">${s.late} acción${s.late===1?'':'es'} atrasada${s.late===1?'':'s'}</span>`);
+    const pend=s.mes.filter(x=>!x.done).length; if(pend) al.push(`<span class="ob-al">${pend} para ${mesNombre(cm)}</span>`);
+    if(!rv) al.push(`<span class="ob-al">Sin revisar en ${mesNombre(cm)}</span>`); else if(rv.sem) al.push(`<span class="ob-al"><i style="background:${SEM[rv.sem][1]}"></i>${SEM[rv.sem][0]}</span>`);
+    if(pr) al.push(`<span class="ob-al">${esc(pr.code||pr.nombre)}</span>`);
+    return `<button class="ob-row" data-act="openObj" data-id="${o.id}"><span class="ob-pct" style="--oc:${avanceColor(s.pct)}">${s.pct}<small>%</small></span>
+<div class="ob-m"><div class="ob-t">${o.tag?`<span class="tag">${esc(o.tag)}</span>`:''}${esc(o.name||'(sin nombre)')}</div><div class="ob-s">${meta.join(' · ')||'Sin área ni responsable'} · ${s.done} de ${s.tot} acciones</div><div class="ob-bar"><i style="width:${s.pct}%;background:${avanceColor(s.pct)}"></i>${s.tot?`<b style="left:${s.esp}%"></b>`:''}</div>${al.length?`<div class="ob-als">${al.join("")}</div>`:''}</div>
+<span class="ob-est ${e[1]}">${e[0]}</span><span class="ob-go">→</span></button>`; }).join("");
+  return `<div class="toolbar">
+    <div class="filters"><select data-act="objArea">${optionList(state.areas,state.objFilterArea,"Todas las áreas")}</select></div>
+    <span class="ob-sum">${list.length} objetivo${list.length===1?'':'s'} · avance promedio <b>${prom}%</b></span>
+    <div class="spacer"></div><button class="btn-ghost" data-act="objRevOpen">Revisión de ${mesNombre(cm)}${sinRev?` <b class="ob-n">${sinRev}</b>`:' ✓'}</button><button class="btn-primary" data-act="addObj">＋ Nuevo objetivo</button>
+  </div>
+  <div class="ob-list">${rows||'<div class="hempty">No hay objetivos en esta área. Creá uno nuevo.</div>'}</div>`;
+}
+
+/* ---------- ficha ---------- */
+function accRow(o,a,m,opts={}){
+  const done=accDone(a,m), t=taskById(accTaskId(a,m)), cm=currentYM(), late=!done&&m<cm;
+  const tk=t?`<button class="oa-tk ${t.status==='comp'?'on':''}" data-act="open" data-id="${t.id}" title="Abrir la tarea">${t.status==='comp'?'✓ ':''}${esc(taskCode(t))}</button>`:`<button class="oa-tk" data-act="objAccTask" data-o="${o.id}" data-a="${a.id}" data-m="${m}" title="Crear tarea en Seguimiento: al completarla se tilda la acción">＋ tarea</button>`;
+  return `<div class="oa ${done?'done':''} ${late?'late':''}"><button class="oa-cb ${done?'on':''}" data-act="objAccChk" data-o="${o.id}" data-a="${a.id}" data-m="${m}" title="${done?'Marcar pendiente':'Marcar cumplida'}">${done?'✓':''}</button>
+${opts.ro?`<span class="oa-t ro">${esc(a.t||'(sin texto)')}${opts.tag?` <small>${esc(opts.tag)}</small>`:''}</span>`:`<input class="oa-t" value="${esc(a.t)}" data-act="objAccTxt" data-o="${o.id}" data-a="${a.id}" data-ev="input" placeholder="Qué hay que hacer…" data-oaid="${a.id}">`}
+${a.rec?`<span class="oa-rec" title="Se repite todos los meses">↻ mensual</span>`:''}${a.orig&&a.orig<m&&!a.rec&&!done?`<span class="oa-from">viene de ${mesNombre(a.orig)}</span>`:''}
+${opts.ro?`<span class="oa-r">${esc(a.resp||'')}</span>`:`<select class="oa-r" data-act="objAccResp" data-o="${o.id}" data-a="${a.id}" title="Responsable">${optionList(state.responsables,a.resp,"Responsable")}</select>`}
+${late&&!a.rec&&!opts.ro?`<button class="oa-move" data-act="objAccMove" data-o="${o.id}" data-a="${a.id}">Pasar a ${mesNombre(cm)}</button>`:''}
+${opts.ro?'':tk}
+${opts.ro?'':`<span class="oa-tools"><button data-act="objAccRec" data-o="${o.id}" data-a="${a.id}" title="${a.rec?'Dejar de repetir':'Repetir todos los meses'}" class="${a.rec?'on':''}">↻</button><button data-act="objAccDel" data-o="${o.id}" data-a="${a.id}" title="Quitar acción">✕</button></span>`}</div>`;
+}
+function objDetail(o){
+  if(!o) return objList();
+  const p=objP(o), s=objStats(o), e=OBJ_EST[s.est], cm=currentYM();
+  const I=objInst(o);
+  const meses=[...new Set([...I.filter(x=>!x.a.rec||x.m<=addM(cm,1)).map(x=>x.m),cm,addM(cm,1)])].sort();
+  const pasados=meses.filter(m=>m<cm), resto=meses.filter(m=>m>=cm);
+  const verPas=state.objFold["_pas"+o.id];
+  const mesBlock=m=>{
+    const its=I.filter(x=>x.m===m), d=its.filter(x=>x.done).length, pend=its.filter(x=>!x.done);
+    const isCur=m===cm, isPast=m<cm, fk=o.id+m, fold=isPast?!state.objFold[fk]:false;
+    const shown=isPast&&fold?pend:its;
+    const head=`<div class="om-h"><h2>${Cap(mesNombre(m))}${m.slice(0,4)!==cm.slice(0,4)?` <small>${m.slice(0,4)}</small>`:''}</h2>${isCur?'<span class="om-now">Este mes</span>':''}<span class="om-c">${its.length?(isPast&&pend.length?`quedó${pend.length===1?'':'ron'} ${pend.length} sin cumplir`:`${d} de ${its.length} cumplida${its.length===1?'':'s'}`):'sin acciones'}</span></div>`;
+    const folded=isPast&&d?`<button class="om-fold" data-act="objFold" data-k="${fk}">${fold?`▸ ${d} cumplida${d===1?'':'s'}`:'▾ ocultar cumplidas'}</button>`:'';
+    const add=!isPast?`<div class="om-add"><span>＋</span><input placeholder="Agregar acción a ${mesNombre(m)} y Enter" data-act="objAccAdd" data-o="${o.id}" data-m="${m}" data-ev="keydown" data-addm="${m}"></div>`:'';
+    return `<div class="om">${head}${shown.map(x=>accRow(o,x.a,m)).join("")}${folded}${add}</div>`;
+  };
+  const pasHtml=pasados.length?(()=>{ const pend=pasados.filter(m=>I.some(x=>x.m===m&&!x.done)), ok=pasados.filter(m=>!pend.includes(m));
+    return pend.map(mesBlock).join("")+(ok.length?(verPas?ok.map(mesBlock).join("")+`<button class="om-fold" data-act="objFold" data-k="_pas${o.id}">▾ Ocultar meses anteriores</button>`:(()=>{ const n=I.filter(x=>ok.includes(x.m)).length; return `<button class="om-fold big" data-act="objFold" data-k="_pas${o.id}">▸ Ver meses anteriores (${ok.length>1?mesNombre(ok[0])+' a '+mesNombre(ok[ok.length-1]):mesNombre(ok[0])} · ${n} acci${n===1?'ón cumplida':'ones cumplidas'})</button>`; })()):''); })():'';
+  const futOpts=MONTHS.filter(m=>m>addM(cm,1)&&!meses.includes(m));
+  const planMas=futOpts.length?`<div class="om-more"><select data-act="objAddMonth" data-o="${o.id}"><option value="">＋ Planificar otro mes…</option>${futOpts.map(m=>`<option value="${m}">${monthLabel(m)}</option>`).join("")}</select></div>`:'';
+  const futuros=resto.concat(state.objAddM&&state.objAddM.startsWith(o.id+"|")&&!meses.includes(state.objAddM.split("|")[1])?[state.objAddM.split("|")[1]]:[]).sort();
+  // tarjetas de la derecha
+  const inds=o.indicators||[];
+  const meta=`<div class="mn-card"><h3>Meta <span>opcional</span></h3>${inds.map((x,i)=>`<div class="og-ind"><input class="og-in big" value="${esc(x.name||'')}" data-act="objInd" data-i="${i}" data-f="name" data-ev="input" placeholder="Qué medís (ej. días de cierre)"><div class="og-kv"><label>Hoy<input value="${esc(x.current||'')}" data-act="objInd" data-i="${i}" data-f="current" data-ev="input" placeholder="—"></label><label>Partida<input value="${esc(x.base||'')}" data-act="objInd" data-i="${i}" data-f="base" data-ev="input" placeholder="—"></label><label>Meta<input value="${esc(x.target||'')}" data-act="objInd" data-i="${i}" data-f="target" data-ev="input" placeholder="—"></label><button class="mn-x" style="opacity:1" data-act="objIndDel" data-i="${i}" title="Quitar">✕</button></div></div>`).join("")}<button class="mn-link" data-act="objIndAdd">＋ ${inds.length?'Otra meta':'Agregar una meta medible'}</button></div>`;
+  const pr=p.proyecto_id&&proyById(p.proyecto_id);
+  const proyCard=`<div class="mn-card"><h3>Proyecto vinculado</h3>${pr?(()=>{ const ps=proyStats(pr); return `<button class="og-proy" data-act="homeProy" data-id="${pr.id}"><b>${esc(pr.nombre)}</b><span>${esc(pr.code||'')} · ${ps.pct}% · ${ps.done}/${ps.total} tareas</span><div class="hp-bar" style="background:var(--line)"><i style="width:${ps.pct}%;background:var(--accent)"></i></div></button>`; })():''}
+<select class="mn-in" data-act="objProy" style="margin-top:${pr?'10px':'0'}"><option value="">${pr?'Desvincular':'— Ninguno —'}</option>${state.proyectos.map(x=>`<option value="${x.id}" ${x.id===p.proyecto_id?'selected':''}>${esc((x.code?x.code+' · ':'')+x.nombre)}</option>`).join("")}</select></div>`;
+  const rv=objRevOf(o,cm)||{};
+  const revCard=`<div class="mn-card"><h3>Revisión de ${mesNombre(cm)} <span>${rv.sem||rv.nota?'hecha':'pendiente'}</span></h3><div class="og-sem">${Object.entries(SEM).map(([k,v])=>`<button class="${rv.sem===k?'on '+k:''}" data-act="objRevSem" data-o="${o.id}" data-k="${k}">● ${v[0]}</button>`).join("")}</div><textarea class="mn-ta" rows="2" data-act="objRevNota" data-o="${o.id}" data-ev="input" placeholder="Una línea: qué avanzó o qué traba…">${esc(rv.nota||'')}</textarea></div>`;
+  const hist=(o.reviews||[]).filter(r=>r.month!==cm&&objRevTxt(r)).sort((a,b)=>b.month.localeCompare(a.month));
+  const histCard=hist.length?`<div class="mn-card"><h3>Revisiones anteriores <span>${hist.length}</span></h3>${hist.slice(0,state.objFold["_h"+o.id]?99:4).map(r=>`<div class="og-rv"><b>${r.sem?`<i style="background:${SEM[r.sem][1]}"></i>`:''}${monthLabel(r.month)}</b>${esc(objRevTxt(r)).slice(0,260)}</div>`).join("")}${hist.length>4?`<button class="mn-link" data-act="objFold" data-k="_h${o.id}">${state.objFold["_h"+o.id]?'Ver menos':`Ver las ${hist.length}`}</button>`:''}</div>`:'';
+  const linked=state.tasks.filter(t=>t.obj===o.tag), lo=linked.filter(isOpen).length;
+  const tasksCard=`<div class="mn-card"><h3>Tareas con la etiqueta <span>${linked.length}</span></h3><div class="mn-hint" style="margin:0 0 8px">${lo} abierta${lo===1?'':'s'} · ${linked.length-lo} cerrada${linked.length-lo===1?'':'s'}</div><button class="mn-link" data-act="objVerTareas" data-id="${esc(o.tag)}">Ver en Seguimiento →</button><button class="mn-link" data-act="newTaskObj" data-id="${esc(o.tag)}">＋ Nueva tarea para este objetivo</button></div>`;
+  return `<div class="mn-bar"><button class="btn-ghost btn-sm" data-act="backObj">← Objetivos</button><div class="spacer"></div><button class="link-danger mn-del" data-act="objDel" data-id="${o.id}">Eliminar objetivo</button></div>
+<div class="og-head">
+<div class="og-tag"><input value="${esc(o.tag)}" data-act="objF" data-f="tag" placeholder="ETIQUETA" title="Etiqueta (las tareas se vinculan por esta etiqueta)"></div>
+<textarea class="og-name" rows="1" data-act="objF" data-f="name" data-ev="input" placeholder="Nombre del objetivo">${esc(o.name)}</textarea>
+<div class="mn-meta"><select class="mn-chip" data-act="objF" data-f="area">${optionList(state.areas,o.area,"— sin área —")}</select><select class="mn-chip" data-act="objF" data-f="owner">${optionList(state.responsables,o.owner,"— responsable —")}</select><span class="mn-chip ro">Ciclo ${shortM(MONTHS[0])} → ${shortM(MONTHS[MONTHS.length-1])}</span><span class="ob-est ${e[1]}">${e[0]}</span></div>
+<div class="og-prog"><div class="og-n">${s.pct}<small>%</small></div><div class="og-pb"><div class="og-bar"><i style="width:${s.pct}%"></i>${s.tot?`<b style="left:${s.esp}%"></b>`:''}</div><div class="og-pt">${s.tot?`${s.done} de ${s.tot} acciones cumplidas${s.est==='late'?` · <span class="r">a esta altura debería ir por el ${s.esp}% (${s.late} atrasada${s.late===1?'':'s'})</span>`:s.est==='ok'?' · objetivo cumplido':` · a esta altura se esperaba el ${s.esp}%`}`:'Cargá las acciones que hay que ir cumpliendo cada mes'}</div></div></div>
+</div>
+<div class="mn-grid">
+<div class="mn-main"><div class="hsec-h">Plan de acción</div>${pasHtml}${futuros.map(mesBlock).join("")}${planMas}
+${p.legacy&&p.legacy.length?`<p class="mn-hint" style="margin-top:18px">Las acciones de la grilla anterior se pasaron a esta lista (cada una al primer mes que tenía pendiente). La grilla original quedó guardada.</p>`:''}</div>
+<aside class="mn-side">${revCard}${meta}${proyCard}${tasksCard}${histCard}</aside>
+</div>`;
+}
+
+/* ---------- revisión mensual de todos ---------- */
+function objRevision(){
+  const cm=currentYM(), f=state.objRevFilt;
+  let list=state.objetivos.slice();
+  if(f==="sin") list=list.filter(o=>!objRevOf(o,cm));
+  if(f==="late") list=list.filter(o=>objStats(o).late);
+  const all=state.objetivos, rev=all.filter(o=>objRevOf(o,cm)).length, late=all.filter(o=>objStats(o).late).length;
+  const insts=all.flatMap(o=>objInst(o).filter(x=>x.m===cm)), idone=insts.filter(x=>x.done).length;
+  const rows=list.map(o=>{ const s=objStats(o), I=objInst(o).filter(x=>x.m<=cm&&(x.m===cm||!x.done)), rv=objRevOf(o,cm)||{};
+    return `<div class="or"><span class="ob-pct" style="--oc:${avanceColor(s.pct)}">${s.pct}<small>%</small></span>
+<div class="or-m"><div class="ob-t">${o.tag?`<span class="tag">${esc(o.tag)}</span>`:''}<button class="or-n" data-act="openObj" data-id="${o.id}">${esc(o.name||'(sin nombre)')}</button></div>
+${I.map(x=>accRow(o,x.a,x.m,{ro:true,tag:x.m<cm&&!x.a.rec?'viene de '+mesNombre(x.m):''})).join("")||'<div class="mn-hint">Sin acciones para este mes.</div>'}
+<div class="om-add sm"><span>＋</span><input placeholder="Acción para ${mesNombre(addM(cm,1))} y Enter" data-act="objAccAdd" data-o="${o.id}" data-m="${addM(cm,1)}" data-ev="keydown" data-addm="${o.id}"></div></div>
+<div class="or-r"><div class="og-sem">${Object.entries(SEM).map(([k,v])=>`<button class="${rv.sem===k?'on '+k:''}" data-act="objRevSem" data-o="${o.id}" data-k="${k}">${v[0]}</button>`).join("")}</div><textarea class="mn-ta" rows="2" data-act="objRevNota" data-o="${o.id}" data-ev="input" placeholder="Una línea: qué avanzó o qué traba…">${esc(rv.nota||'')}</textarea></div></div>`; }).join("");
+  const cerrada=state.objRev[cm];
+  return `<div class="mn-bar"><button class="btn-ghost btn-sm" data-act="objRevClose0">← Objetivos</button></div>
+<div class="or-head"><div class="hsec-h">Revisión mensual · 10 minutos</div><h2 class="big-h">${Cap(mesNombre(cm))}.</h2>
+<p class="pp-txt">${all.length} objetivo${all.length===1?'':'s'} · <b>${rev} revisado${rev===1?'':'s'}</b> · ${insts.length} acci${insts.length===1?'ón':'ones'} para este mes, ${idone} cumplida${idone===1?'':'s'}${cerrada?` · <b>revisión cerrada el ${fmt(cerrada)}</b>`:''}</p>
+<div class="or-f"><button class="fchip ${!f?'on':''}" data-act="objRevFilt" data-k="">Todos</button><button class="fchip ${f==='sin'?'on':''}" data-act="objRevFilt" data-k="sin">Sin revisar (${all.length-rev})</button><button class="fchip ${f==='late'?'on':''}" data-act="objRevFilt" data-k="late">Con acciones atrasadas (${late})</button></div></div>
+<div class="or-list">${rows||'<div class="hempty">Nada en este filtro.</div>'}</div>
+<div class="or-foot"><span class="mn-hint">Al cerrar, lo que quede sin tildar de este mes pasa a ${mesNombre(addM(cm,1))} marcado como atrasado. Las acciones mensuales no se mueven.</span><div class="spacer"></div><button class="btn-ghost" data-act="objRevMesa">Sumar a la próxima Mesa Ejecutiva</button><button class="btn-primary" data-act="objRevClose">${cerrada?'Volver a cerrar':'Cerrar revisión de '+mesNombre(cm)}</button></div>`;
+}
+
+/* ---------- Inicio: objetivos del mes ---------- */
+function homeObjetivos(){
+  if(!state.objetivos.length) return "";
+  const cm=currentYM(), d=+today().slice(8,10), pm=addM(cm,-1);
+  const items=state.objetivos.flatMap(o=>objInst(o).filter(x=>!x.done&&x.m<=cm).map(x=>({o,...x}))).sort((a,b)=>a.m.localeCompare(b.m));
+  let aviso="";
+  if(d<=10&&!state.objRev[pm]&&state.objetivos.some(o=>objInst(o).some(x=>x.m===pm))) aviso=`<button class="ho-av" data-act="objRevGo">Revisión de ${mesNombre(pm)} pendiente · hacerla ahora →</button>`;
+  else if(d>=20&&!state.objRev[cm]) aviso=`<button class="ho-av" data-act="objRevGo">Revisión de ${mesNombre(cm)} pendiente · hacerla ahora →</button>`;
+  if(!items.length&&!aviso) return "";
+  const MAX=7, list=state.hoObjAll?items:items.slice(0,MAX);
+  return `<section class="pp-sec"><div class="pp-h"><div><div class="hsec-h">Objetivos</div><h2 class="big-h">Este mes.</h2></div><p class="pp-txt">${items.length} acci${items.length===1?'ón':'ones'} de tus objetivos para ${mesNombre(cm)}${items.some(x=>x.m<cm)?', incluidas las atrasadas':''}. Tildalas a medida que las cumplís.</p></div>
+${aviso}<div class="ho-list">${list.map(x=>accRow(x.o,x.a,x.m,{ro:true,tag:(x.o.tag||'')+(x.m<cm&&!x.a.rec?' · atrasada de '+mesNombre(x.m):'')})).join("")}</div>
+${items.length>MAX?`<button class="pp-more" data-act="hoObjAll">${state.hoObjAll?'Ver menos':`Ver las ${items.length} →`}</button>`:''}<button class="pp-more" data-act="goCard" data-id="objetivos" style="margin-left:18px">Ir a Objetivos →</button></section>`;
+}
+
+/* ---------- acciones ---------- */
+function taskFromAcc(o,a,m){
+  if(!(a.t||"").trim()){ toast("Escribí la acción primero"); return null; }
+  const due=lastDayOf(m)<today()?today():lastDayOf(m);
+  const t={id:crypto.randomUUID(),n:state.seq++,created:today(),prio:"",log:[logEntry("new","Creada desde una acción del objetivo "+(o.tag||o.name))],title:a.t.trim(),status:"sin",due,area:state.areas.includes(o.area)?o.area:"",resp:a.resp||"",obj:o.tag||"",url:"",file:null,detail:`Acción del objetivo ${o.tag||''} · ${monthLabel(m)}`,recur:"",subs:[],cuad:""};
+  state.tasks.unshift(t); saveTaskNow(t.id);
+  if(a.rec){ a.taskIds=a.taskIds||{}; a.taskIds[m]=t.id; } else a.taskId=t.id;
+  return t;
+}
+const findAcc=el=>{ const o=getObjById(el.dataset.o||state.objSel); if(!o)return [null,null]; return [o,objP(o).acciones.find(a=>a.id===el.dataset.a)]; };
+function objRevSet(o,f,v){ const cm=currentYM(); o.reviews=o.reviews||[]; let r=objRevOf(o,cm); if(!r){ r={month:cm,sem:"",nota:""}; o.reviews.push(r); } r[f]=v; objSave(o); }
+Object.assign(ACTIONS,{
+  objAccChk:(el)=>{ const [o,a]=findAcc(el); if(!a)return; const m=el.dataset.m, t=taskById(accTaskId(a,m)), was=accDone(a,m);
+    if(t) setField(t.id,'status',was?'sin':'comp');
+    if(a.rec){ a.doneM=a.doneM||{}; if(was)delete a.doneM[m]; else a.doneM[m]=true; } else a.done=!was;
+    objSave(o); render(); if(!was) toast(t?`Acción cumplida · ${taskCode(t)} completada`:"Acción cumplida"); },
+  objAccTxt:(el)=>{ const [o,a]=findAcc(el); if(!a)return; a.t=el.value; const t=taskById(a.taskId); objSave(o); },
+  objAccResp:(el)=>{ const [o,a]=findAcc(el); if(!a)return; a.resp=el.value; objSave(o); },
+  objAccRec:(el)=>{ const [o,a]=findAcc(el); if(!a)return; a.rec=!a.rec; if(a.rec){ a.doneM=a.doneM||{}; if(a.done)a.doneM[a.mes]=true; } objSave(o); render(); toast(a.rec?`«${a.t||'Acción'}» se repite todos los meses desde ${mesNombre(a.mes)}`:"Dejó de repetirse"); },
+  objAccDel:(el)=>{ const [o,a]=findAcc(el); if(!a)return; if((a.t||"").trim()&&!confirm(`¿Quitar la acción «${a.t}»?${a.rec?' Se quita de todos los meses.':''}`))return; const p=objP(o); p.acciones=p.acciones.filter(x=>x!==a); objSave(o); render(); },
+  objAccMove:(el)=>{ const [o,a]=findAcc(el); if(!a)return; a.orig=a.orig||a.mes; a.mes=currentYM(); objSave(o); render(); },
+  objAccTask:(el)=>{ const [o,a]=findAcc(el); if(!a)return; const t=taskFromAcc(o,a,el.dataset.m); if(t){ objSave(o); render(); toast(`Tarea ${taskCode(t)} creada · al completarla se tilda la acción`); } },
+  objAccAdd:(el,e)=>{ if(e.key!=='Enter')return; const v=el.value.trim(); if(!v)return; const o=getObjById(el.dataset.o); if(!o)return; objP(o).acciones.push({id:newId(),t:v,resp:o.owner||"",mes:el.dataset.m,done:false,rec:false}); objSave(o); render(); focusSoon(`[data-addm="${el.dataset.addm}"]`); },
+  objAddMonth:(el)=>{ if(!el.value)return; state.objAddM=el.dataset.o+"|"+el.value; render(); focusSoon(`[data-addm="${el.value}"]`); },
+  objFold:(el)=>{ state.objFold[el.dataset.k]=!state.objFold[el.dataset.k]; render(); },
+  objProy:(el)=>{ const o=getObjById(state.objSel); if(!o)return; objP(o).proyecto_id=el.value; objSave(o); render(); },
+  objInd:(el)=>{ const o=getObjById(state.objSel); if(!o)return; o.indicators[+el.dataset.i][el.dataset.f]=el.value; objSave(o); },
+  objIndAdd:()=>{ const o=getObjById(state.objSel); if(!o)return; o.indicators=o.indicators||[]; o.indicators.push({name:"",unit:"",base:"",target:"",current:""}); objSave(o); render(); },
+  objIndDel:(el)=>{ const o=getObjById(state.objSel); if(!o)return; o.indicators.splice(+el.dataset.i,1); objSave(o); render(); },
+  objRevSem:(el)=>{ const o=getObjById(el.dataset.o); if(!o)return; const cur=(objRevOf(o,currentYM())||{}).sem; objRevSet(o,"sem",cur===el.dataset.k?"":el.dataset.k); render(); },
+  objRevNota:(el)=>{ const o=getObjById(el.dataset.o); if(!o)return; objRevSet(o,"nota",el.value); },
+  objRevOpen:()=>{ state.objRevView=true; state.objSel=null; render(); scrollTopPage(); },
+  objRevGo:()=>{ state.view='objetivos'; state.objSel=null; state.objRevView=true; render(); scrollTopPage(); },
+  objRevClose0:()=>{ state.objRevView=false; render(); },
+  objRevFilt:(el)=>{ state.objRevFilt=el.dataset.k; render(); },
+  objRevClose:()=>{ const cm=currentYM(), nx=addM(cm,1); let n=0;
+    state.objetivos.forEach(o=>{ let ch=false; objP(o).acciones.forEach(a=>{ if(!a.rec&&(a.mes||cm)<=cm&&!accDone(a,a.mes)){ a.orig=a.orig||a.mes; a.mes=nx; n++; ch=true; } }); if(ch)objSave(o); });
+    state.objRev[cm]=today(); scheduleSaveSettings(); render(); toast(n?`Revisión cerrada · ${n} acci${n===1?'ón pasó':'ones pasaron'} a ${mesNombre(nx)}`:`Revisión de ${mesNombre(cm)} cerrada`); },
+  objRevMesa:()=>{ const cm=currentYM(), t0=today();
+    const notas=state.objetivos.map(o=>{ const s=objStats(o), rv=objRevOf(o,cm)||{}; return `${o.tag||o.name}: ${s.pct}%${rv.sem?' · '+SEM[rv.sem][0]:''}${s.late?` · ${s.late} atrasada${s.late===1?'':'s'}`:''}${rv.nota?' — '+rv.nota:''}`; }).join("\n");
+    const titulo=`Objetivos · revisión de ${mesNombre(cm)}`;
+    const mesa=state.reuniones.filter(r=>r.area==='mesa'&&(r.tipo==='mesa'||!r.tipo));
+    const prox=mesa.filter(r=>(r.fecha||'')>=t0).sort((a,b)=>(a.fecha||'').localeCompare(b.fecha||''))[0];
+    if(prox){ const m=reuM(prox); const ex=m.agenda.find(a=>a.t===titulo); if(ex) ex.notas=notas; else m.agenda.push({id:newId(),t:titulo,quien:"Alejandro",notas,dec:[],ok:false}); scheduleSaveReu(prox.id); toast(`Sumado al orden del día de la Mesa del ${fmt(prox.fecha)}`); return; }
+    const ult=mesa.sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''))[0];
+    if(ult){ const cur=(ult.pend||"").split("\n").filter(x=>x.trim()); if(!cur.includes(titulo))cur.push(titulo); ult.pend=cur.join("\n"); scheduleSaveReu(ult.id); toast("No hay una Mesa agendada: quedó como pendiente y se carga al crear la próxima"); return; }
+    toast("Todavía no hay reuniones de Mesa Ejecutiva"); },
+  objVerTareas:(el)=>{ state.filters={estado:"",area:"",resp:"",venc:"",q:"",prio:"",mine:"",proy:"",obj:el.dataset.id}; state.showDone=true; go("tareas"); state.taskView="tabla"; render(); toast("Mostrando las tareas del objetivo "+el.dataset.id+" · «Limpiar filtros» para ver todas"); },
+  objDel:(el)=>{ const o=getObjById(el.dataset.id); if(!o)return; if(!confirm(`¿Eliminar el objetivo «${o.tag||o.name}»? No se puede deshacer.`))return; state.objetivos=state.objetivos.filter(x=>x!==o); if(typeof deleteObjDb==='function')deleteObjDb(o.id); state.objSel=null; render(); },
+  hoObjAll:()=>{ state.hoObjAll=!state.hoObjAll; render(); },
 });
