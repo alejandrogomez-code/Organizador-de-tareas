@@ -384,7 +384,7 @@ function render(){
   else if(state.view==='dashboard'){ const hh=new Date().getHours(), sal=hh<13?"Buen día":(hh<20?"Buenas tardes":"Buenas noches"); $("#crumb").innerHTML=state.userFirst?`${sal},<br>${esc(state.userFirst)}.`:sal; }
   else if(state.view==='tareas') $("#crumb").innerHTML="Seguimiento de tareas";
 else if(state.view==='proyectos') $("#crumb").innerHTML=proyCrumb();
-  else if(state.view==='objetivos'){ const o=state.objSel?getObjById(state.objSel):null; $("#crumb").innerHTML=o?`<span class="crumb">Objetivos / </span>${esc(o.tag)}`:`<span class="crumb">Objetivos</span>`; }
+  else if(state.view==='objetivos'){ const o=state.objSel?getObjById(state.objSel):null; $("#crumb").innerHTML=o?`<span class="crumb">Objetivos / </span>${esc(o.tag)}`:`Objetivos`; }
   else $("#crumb").innerHTML=`${esc(sec?sec.label:'')}`;
   crumbSub(); topActions();
   const c=$("#content");
@@ -528,7 +528,47 @@ function viewDashboard(){
     const pct=al.length?Math.round(done/al.length*100):0;
     return `<button class="acard" data-act="goCard" data-id="${x.id}" style="--ac:${AC[x.id]||'var(--accent)'}"><div class="ah"><span class="aico">${x.ic}</span>${urg?`<span class="aurg">${urg} urgente${urg===1?'':'s'}</span>`:''}</div><b>${esc(x.label)}</b><span class="as">${al.length?`${done} de ${al.length} completadas${ov?` · <span style="color:var(--red-tx);font-weight:600">${ov} vencida${ov===1?'':'s'}</span>`:''}`:'Sin tareas todavía'}</span><div class="abar"><i style="width:${pct}%"></i></div></button>`;
   }).join("");
-  return `${kpis}<div class="home-grid">${att}<div class="hside">${homeCalendar()}${fechas}${accesos}</div></div><div class="hsec-h">Áreas</div><div class="areas">${areas}</div>`;
+  return `${kpis}<div class="home-grid">${att}<div class="hside">${homeCalendar()}${fechas}${accesos}</div></div>${homePospuestas()}${homeProyectos()}<div class="hsec-h">Áreas</div><div class="areas">${areas}</div>`;
+}
+/* Tareas que se vienen posponiendo (5 veces o más): para decidir si se hacen, se delegan o se descartan */
+const POSP_MIN=5;
+function homePospuestas(){
+  const all=state.tasks.filter(t=>isOpen(t)&&postCount(t)>=POSP_MIN).sort((a,b)=>postCount(b)-postCount(a)||(a.due||"9999").localeCompare(b.due||"9999"));
+  if(!all.length) return "";
+  const MAX=6, list=state.pospAll?all:all.slice(0,MAX);
+  const rows=list.map(t=>{ const n=postCount(t), [dt,dc]=dueTxt(t), meta=[];
+    if(isUrg(t)) meta.push('<span class="flag">⚑ Urgente</span>');
+    meta.push(taskCode(t)); if(t.area) meta.push(esc(t.area)); if(t.resp) meta.push(esc(t.resp));
+    if(dt) meta.push(`<span class="${dc==='r'?'r':''}">${esc(dt)}</span>`);
+    return `<div class="pp-row"><div class="pp-n" title="Veces que se pospuso">${n}<small>×</small></div><div class="pp-m"><button class="pp-t" data-act="open" data-id="${t.id}" title="${esc(t.title)}">${esc(t.title)}</button><div class="pp-s">${meta.join(' · ')}</div></div>
+<div class="pp-a"><button class="btn-ghost btn-sm" data-act="homePlanHoy" data-id="${t.id}" title="Sumarla al plan de hoy">Hacerla hoy</button><button class="btn-ghost btn-sm" data-act="open" data-id="${t.id}" title="Abrir la ficha para reprogramar o delegar">Reprogramar</button><button class="btn-ghost btn-sm pp-x" data-act="homeDescartar" data-id="${t.id}" title="Pasarla a Descartada (se puede recuperar desde Ver cerradas)">Descartar</button></div></div>`; }).join("");
+  const more=all.length>MAX?`<button class="pp-more" data-act="pospAll">${state.pospAll?'Ver menos':`Ver las ${all.length} →`}</button>`:'';
+  return `<section class="pp-sec"><div class="pp-h"><div><div class="hsec-h">Para decidir</div><h2 class="big-h">Se vienen posponiendo.</h2></div><p class="pp-txt">${all.length} tarea${all.length===1?'':'s'} pospuesta${all.length===1?'':'s'} ${POSP_MIN} veces o más. Decidí si la hacés, la reprogramás con una fecha real, la delegás o la descartás.</p></div><div class="pp-list">${rows}</div>${more}</section>`;
+}
+/* Proyectos en marcha: avance real contra el tiempo transcurrido */
+function proyRitmo(p,s){
+  if(!p.inicio||!p.fin) return null;
+  const tot=Math.max(1,daysBetween(p.inicio,p.fin)), pas=Math.min(tot,Math.max(0,daysBetween(p.inicio,today())));
+  const esp=Math.round(pas/tot*100);
+  if(today()>p.fin&&s.pct<100) return {k:'r',t:'Fuera de plazo',esp};
+  if(s.pct+15<esp) return {k:'o',t:'Atrasado',esp};
+  return {k:'g',t:'En fecha',esp};
+}
+function homeProyectos(){
+  if(typeof PROY_OK!=="undefined"&&!PROY_OK) return "";
+  const ord={"En curso":0,"En preparación":1,"Pausado":2,"Borrador":3};
+  const act=state.proyectos.filter(proyActivo).sort((a,b)=>(ord[a.estado]??9)-(ord[b.estado]??9)||(a.fin||"9999").localeCompare(b.fin||"9999"));
+  if(!act.length) return "";
+  const list=act.slice(0,3);
+  const cards=list.map(p=>{ const s=proyStats(p), f=proyFaseActual(p), r=proyRitmo(p,s);
+    return `<button class="hp-card" data-act="homeProy" data-id="${p.id}">
+<div class="hp-c">${esc([p.code,p.area].filter(Boolean).join(' · ').toUpperCase()||esc(p.estado||''))}</div>
+<div class="hp-n">${esc(p.nombre||'(sin nombre)')}</div>
+<div class="hp-bar"><i style="width:${s.pct}%"></i>${r?`<b style="left:${r.esp}%" title="Dónde debería estar hoy según las fechas: ${r.esp}%"></b>`:''}</div>
+<div class="hp-f"><span>${s.pct}% · ${s.done}/${s.total} tareas</span><span>${f?esc(f.nombre):esc(p.estado||'')}</span></div>
+<div class="hp-g">${r?`<span class="hp-r ${r.k}">${r.t}</span>`:''}${s.over?`<span class="hp-r r">${s.over} vencida${s.over===1?'':'s'}</span>`:''}${p.fin?`<span class="hp-d">Cierre ${dmy(p.fin)}</span>`:''}</div>
+</button>`; }).join("");
+  return `<section class="hp-band"><div class="hp-head"><div><div class="hsec-h">Proyectos</div><h2 class="big-h">En marcha.</h2></div><button class="hp-all" data-act="goCard" data-id="proyectos">Ver ${act.length===1?'el proyecto':`los ${act.length} proyectos`} →</button></div><div class="hp-grid">${cards}</div></section>`;
 }
 function viewReunionesAll(){
   const t0=today(), areaName=id=>{ const s=SECTIONS.find(x=>x.id===id); return s?s.label:(id||'Sin área'); };
@@ -538,7 +578,7 @@ function viewReunionesAll(){
   const hist=all.filter(r=>!prox.includes(r)).sort((x,y)=>(y.fecha||'').localeCompare(x.fecha||''));
   const row=r=>{ const ab=(r.compromisos||[]).filter(c=>!c.done).length, tot=(r.compromisos||[]).length; const d=r.fecha?new Date(r.fecha+"T12:00"):null;
     const titulo=r.titulo||((foroById(r.tipo)||{}).label)||'Reunión';
-    return `<button class="att" data-act="homeReu" data-id="${r.id}" style="width:100%;border:0;background:none;text-align:left;cursor:pointer"><span class="aic" style="flex-direction:column;line-height:1;width:44px;height:44px"><b style="font-size:1.1em">${d?d.getDate():'–'}</b><small style="font-size:.7em">${d?["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][d.getMonth()]:''}</small></span><div class="am"><div class="at">${esc(titulo)}</div><div class="as">${esc(areaName(r.area))}${r.proxima?` · Próxima: ${esc(r.proxima.split('-').reverse().slice(0,2).join('/'))}`:''}</div></div>${tot?`<span class="tag" style="font-size:.82em;padding:3px 9px;border-radius:20px;background:${ab?'var(--orange-soft)':'var(--green-soft)'};color:${ab?'var(--orange-tx)':'var(--green-tx)'};font-weight:700;white-space:nowrap">${ab?ab+' de '+tot+' compromisos abiertos':'Compromisos cumplidos'}</span>`:''}</button>`; };
+    return `<button class="att" data-act="homeReu" data-id="${r.id}" style="width:100%;border:0;background:none;text-align:left;cursor:pointer"><span class="aic reu-d" style="flex-direction:column;line-height:1;width:44px;height:44px"><b style="font-size:1.1em">${d?d.getDate():'–'}</b><small style="font-size:.7em">${d?["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][d.getMonth()]:''}</small></span><div class="am"><div class="at">${esc(titulo)}</div><div class="as">${esc(areaName(r.area))}${r.proxima?` · Próxima: ${esc(r.proxima.split('-').reverse().slice(0,2).join('/'))}`:''}</div></div>${tot?`<span class="tag" style="font-size:.82em;padding:3px 9px;border-radius:20px;background:${ab?'var(--orange-soft)':'var(--green-soft)'};color:${ab?'var(--orange-tx)':'var(--green-tx)'};font-weight:700;white-space:nowrap">${ab?ab+' de '+tot+' compromisos abiertos':'Compromisos cumplidos'}</span>`:''}</button>`; };
   const opts=NAV_AREAS.map(id=>`<option value="${id}" ${fRe===id?'selected':''}>${esc(areaName(id))}</option>`).join("");
   const toolbar=`<div class="toolbar"><select class="inp" data-act="reuAllArea" aria-label="Filtrar por área"><option value="">Todas las áreas</option>${opts}</select><input class="inp" data-act="reuAllQ" data-ev="input" placeholder="Buscar reuniones…" value="${esc(state.reuAllQ||'')}" style="min-width:200px"><div class="spacer"></div><select class="inp" id="reuNewArea" aria-label="Área de la nueva reunión">${NAV_AREAS.map(id=>`<option value="${id}" ${fRe===id?'selected':''}>${esc(areaName(id))}</option>`).join("")}</select><button class="btn-primary" data-act="reuNewAll">＋ Registrar reunión</button></div>`;
   const card=(h,list,empty)=>`<div class="hcard" style="margin-bottom:18px"><div class="hcard-h"><h3>${h}</h3><span style="color:var(--tx-dim);font-weight:600">${list.length}</span></div>${list.length?list.map(row).join(""):`<div class="hempty">${empty}</div>`}</div>`;
@@ -1660,19 +1700,17 @@ function avanceRing(p){
 
 function objList(){
   const list=state.objetivos.filter(o=>!state.objFilterArea||o.area===state.objFilterArea);
-  const rows=list.map(o=>`<tr>
-    <td>${o.area?esc(o.area):'<span style="color:var(--tx-faint)">—</span>'}</td>
-    <td><span class="tag">${esc(o.tag)}</span></td>
-    <td><button class="task-title" data-act="openObj" data-id="${o.id}">${esc(o.name)}</button></td>
-    <td>${o.owner?esc(o.owner):'<span style="color:var(--tx-faint)">—</span>'}</td>
-    <td>${objStatusBadge(o.status)}</td>
-    <td>${avanceRing(objAvance(o))}</td></tr>`).join("");
+  const prom=list.length?Math.round(list.reduce((n,o)=>n+objAvance(o),0)/list.length):0;
+  const rows=list.map(o=>{ const av=objAvance(o), meta=[o.area,o.owner].filter(Boolean).map(esc);
+    return `<button class="ob-row" data-act="openObj" data-id="${o.id}"><span class="ob-pct" style="--oc:${avanceColor(av)}">${av}<small>%</small></span>
+<div class="ob-m"><div class="ob-t">${o.tag?`<span class="tag">${esc(o.tag)}</span>`:''}${esc(o.name||'(sin nombre)')}</div><div class="ob-s">${meta.join(' · ')||'<span style="color:var(--tx-faint)">Sin área ni responsable</span>'}</div><div class="ob-bar"><i style="width:${av}%;background:${avanceColor(av)}"></i></div></div>
+<span class="ob-st">${objStatusBadge(o.status)}</span><span class="ob-go">→</span></button>`; }).join("");
   return `<div class="toolbar">
     <div class="filters"><select data-act="objArea">${optionList(state.areas,state.objFilterArea,"Todas las áreas")}</select></div>
+    <span class="ob-sum">${list.length} objetivo${list.length===1?'':'s'} · avance promedio <b>${prom}%</b></span>
     <div class="spacer"></div><button class="btn-primary" data-act="addObj">＋ Nuevo objetivo</button>
   </div>
-  <div class="table-wrap"><table class="tasks" style="min-width:760px"><thead><tr><th>Área</th><th>Tag</th><th>Objetivo</th><th>Responsable</th><th>Estado actual</th><th>Avance</th></tr></thead>
-  <tbody>${rows||'<tr><td colspan="6"><div class="empty">No hay objetivos en esta área. Creá uno nuevo.</div></td></tr>'}</tbody></table></div>`;
+  <div class="ob-list">${rows||'<div class="hempty">No hay objetivos en esta área. Creá uno nuevo.</div>'}</div>`;
 }
 function objDetail(o){
   if(!o)return objList();
@@ -2770,6 +2808,10 @@ const ACTIONS = {
   homeTab:(el)=>{ state.homeTab=el.dataset.id; render(); },
   hcalDay:(el)=>{ state.hcalSel=el.dataset.id; render(); },
   hcalNav:(el)=>{ const b=state.hcalM||today().slice(0,7); const [y,m]=b.split("-").map(Number); const d=new Date(y,m-1+(+el.dataset.id),1); state.hcalM=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0"); render(); },
+  homePlanHoy:(el)=>{ const t=taskById(el.dataset.id); if(!t)return; if(assignToDay(t.id,today())){ logT(t,'data','Sumada al plan de hoy'); scheduleSaveTask(t.id); toast(taskCode(t)+" sumada al plan de hoy"); } else toast("Ya estaba en el plan de hoy"); render(); },
+  homeDescartar:(el)=>{ const t=taskById(el.dataset.id); if(!t)return; setField(t.id,'status','desc'); toast(taskCode(t)+" descartada · se recupera desde «Ver cerradas»"); render(); },
+  pospAll:()=>{ state.pospAll=!state.pospAll; render(); },
+  homeProy:(el)=>{ state.view='proyectos'; state.proySel=el.dataset.id; state.proyTab='tareas'; render(); scrollTopPage(); },
   homeDone:(el)=>{ const t=taskById(el.dataset.id); if(!t)return; setField(t.id,'status','comp'); toast(taskCode(t)+" completada"); },
   homeReu:(el)=>{ const r=getReu(el.dataset.id); if(!r)return; go(r.area==='mesa'?'mesa':r.area); if(r.area!=='mesa')state.secTab='reu'; state.reuSel=r.id; render(); },
   homeVenc:(el)=>{ go(el.dataset.id); state.secTab='venc'; render(); },
