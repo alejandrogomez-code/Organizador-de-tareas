@@ -206,8 +206,8 @@ function serVenc(v){ return {id:v.id,user_id:UID,area:v.area||null,concepto:v.co
 function deVenc(r){ return {id:r.id,area:r.area||"",concepto:r.concepto||"",tipo:r.tipo||"",due:r.due||"",periodicidad:r.periodicidad||"unica",resp:r.resp||"",status:r.status||"pend",url:r.url||"",nota:r.nota||""}; }
 function serFinPago(p){ return {id:p.id,user_id:UID,fecha:p.fecha||null,concepto:p.concepto||null,detalle:p.detalle||null,importe_ars:p.importeArs!=null&&p.importeArs!==""?Number(p.importeArs):null,tc:p.tc!=null&&p.tc!==""?Number(p.tc):null,estado:p.estado||"pend"}; }
 function deFinPago(r){ return {id:r.id,fecha:r.fecha||"",concepto:r.concepto||"",detalle:r.detalle||"",importeArs:r.importe_ars!=null?Number(r.importe_ars):0,tc:r.tc!=null?Number(r.tc):0,estado:r.estado||"pend"}; }
-function serReu(r){ return {id:r.id,user_id:UID,area:r.area||null,tipo:r.tipo||null,fecha:r.fecha||null,titulo:r.titulo||"",participantes:r.participantes||"",temas:r.temas||"",decisiones:r.decisiones||"",pend:r.pend||"",compromisos:r.compromisos||[],urls:r.urls||[],archivos:r.archivos||[],proxima:r.proxima||null}; }
-function deReu(r){ return {id:r.id,area:r.area||"",tipo:r.tipo||"",fecha:r.fecha||"",titulo:r.titulo||"",participantes:r.participantes||"",temas:r.temas||"",decisiones:r.decisiones||"",pend:r.pend||"",compromisos:(r.compromisos||[]).map(c=>({t:c.t||"",done:!!c.done,taskId:c.taskId||null,resp:c.resp||"",due:c.due||""})),urls:r.urls||[],archivos:r.archivos||[],proxima:r.proxima||""}; }
+function serReu(r){ return {id:r.id,user_id:UID,area:r.area||null,tipo:r.tipo||null,fecha:r.fecha||null,titulo:r.titulo||"",participantes:r.participantes||"",temas:r.m?MINUTA_PFX+JSON.stringify(r.m):(r.temas||""),decisiones:r.m?reuDecTxt(r):(r.decisiones||""),pend:r.pend||"",compromisos:r.compromisos||[],urls:r.urls||[],archivos:r.archivos||[],proxima:r.proxima||null}; }
+function deReu(r){ return {id:r.id,area:r.area||"",tipo:r.tipo||"",fecha:r.fecha||"",titulo:r.titulo||"",participantes:r.participantes||"",temas:r.temas||"",decisiones:r.decisiones||"",pend:r.pend||"",compromisos:(r.compromisos||[]).map(c=>({t:c.t||"",done:!!c.done,taskId:c.taskId||null,resp:c.resp||"",due:c.due||"",tema:c.tema||""})),urls:r.urls||[],archivos:r.archivos||[],proxima:r.proxima||""}; }
 function serDoc(d){ return {id:d.id,user_id:UID,area:d.area||null,titulo:d.titulo||"",categoria:d.categoria||null,url:d.url||null,files:d.files||[],nota:d.nota||null,fecha:d.fecha||null}; }
 function deDoc(r){ return {id:r.id,area:r.area||"",titulo:r.titulo||"",categoria:r.categoria||"",url:r.url||"",files:r.files||[],nota:r.nota||"",fecha:r.fecha||""}; }
 function serBloque(b){ return {id:b.id,user_id:UID,fecha:b.fecha||null,nombre:b.nombre||"",inicio:b.inicio||null,fin:b.fin||null,orden:b.orden||0,tareas:b.tareas||[]}; }
@@ -399,6 +399,7 @@ else if(state.view==="config") c.innerHTML=viewConfig();
   else if(OPS_ENABLED.includes(state.view)) c.innerHTML=sectionView(state.view);
   else c.innerHTML=viewPlaceholder(sec);
   bindContent();
+  c.querySelectorAll('.mn-notas').forEach(growTa);
   animateCounters(c);
   syncDock();
 }
@@ -573,7 +574,7 @@ function homeProyectos(){
 function viewReunionesAll(){
   const t0=today(), areaName=id=>{ const s=SECTIONS.find(x=>x.id===id); return s?s.label:(id||'Sin área'); };
   const fRe=state.reuAllArea||"", q=(state.reuAllQ||"").toLowerCase();
-  const all=state.reuniones.filter(r=>(!fRe||r.area===fRe)&&(!q||((r.titulo||'')+' '+(r.temas||'')+' '+(r.participantes||'')).toLowerCase().includes(q)));
+  const all=state.reuniones.filter(r=>(!fRe||r.area===fRe)&&(!q||((r.titulo||'')+' '+reuTxt(r)+' '+(r.participantes||'')).toLowerCase().includes(q)));
   const prox=all.filter(r=>(r.fecha||'')>=t0||(r.proxima&&r.proxima>=t0)).sort((x,y)=>((x.fecha>=t0?x.fecha:x.proxima)||'').localeCompare((y.fecha>=t0?y.fecha:y.proxima)||''));
   const hist=all.filter(r=>!prox.includes(r)).sort((x,y)=>(y.fecha||'').localeCompare(x.fecha||''));
   const row=r=>{ const ab=(r.compromisos||[]).filter(c=>!c.done).length, tot=(r.compromisos||[]).length; const d=r.fecha?new Date(r.fecha+"T12:00"):null;
@@ -1888,7 +1889,7 @@ function sectionVenc(secId){
 }
 
 /* ---------- Reuniones ---------- */
-function addReunion(secId){ const r={id:crypto.randomUUID(),area:secId,fecha:today(),titulo:"",participantes:"",temas:"",decisiones:"",compromisos:[],proxima:""}; state.reuniones.unshift(r); saveReuNow(r.id); state.reuSel=r.id; render(); }
+function addReunion(secId){ const r={id:crypto.randomUUID(),area:secId,fecha:today(),titulo:"",participantes:"",temas:"",decisiones:"",pend:"",compromisos:[],urls:[],archivos:[],proxima:""}; if(secId==="mesa"){ const f=foroById("mesa")||foros()[0]; if(f){ r.tipo=f.id; r.titulo=f.label; } } reuM(r); const n=minFromPrev(r); state.reuniones.unshift(r); saveReuNow(r.id); state.reuSel=r.id; render(); if(n)toast(`Orden del día: se cargaron ${n} tema${n===1?'':'s'} pendientes de la reunión anterior`); }
 function readReuForm(r){ if(r&&r.area==='mesa')return readMesaForm(r); const g=id=>{const e=$("#"+id);return e?e.value:undefined;}; const map={reu_titulo:'titulo',reu_fecha:'fecha',reu_part:'participantes',reu_temas:'temas',reu_dec:'decisiones',reu_prox:'proxima'}; for(const[el,fld] of Object.entries(map)){ const v=g(el); if(v!==undefined)r[fld]=v; } }
 function taskFromCompromiso(i){ const r=getReu(state.reuSel); if(!r)return; const c=r.compromisos[i]; if(!c||!c.t.trim()){toast("Escribí el compromiso primero");return;} if(r.area==='mesa'&&!(c.resp&&MY_NAMES.some(n=>c.resp.toLowerCase().includes(n)))){toast("Solo podés crear tareas de tus propios compromisos.");return;} if(c.taskId&&state.tasks.some(t=>t.id===c.taskId)){toast("Ya existe la tarea de este compromiso.");return;} const areas=SECTION_AREAS[r.area]||[]; const foro=r.area==='mesa'?(foroById(r.tipo)||{}).label:''; const t={id:crypto.randomUUID(),n:state.seq++,created:today(),prio:"",log:[logEntry("new","Creada desde un compromiso de reunión")],title:c.t.trim(),status:"sin",due:c.due||"",area:areas[0]||"",resp:c.resp||"",obj:"",url:"",file:null,detail:"Compromiso de reunión: "+(r.titulo||fmt(r.fecha))+(foro?" ("+foro+")":""),recur:"",subs:[],cuad:""}; state.tasks.unshift(t); saveTaskNow(t.id); c.taskId=t.id; readReuForm(r); scheduleSaveReu(r.id); render(); toast("Tarea creada en Seguimiento"); }
 function sectionReuniones(secId){
@@ -1918,6 +1919,7 @@ function sectionReuniones(secId){
 }
 function reunionEditor(secId,r){
   if(!r){ state.reuSel=null; return sectionReuniones(secId); }
+  return reuEditor(r,'reuBack','Volver a reuniones');
   const comps=r.compromisos.map((c,i)=>`<div class="sub ${c.done?'done':''}"><input type="checkbox" ${c.done?'checked':''} data-act="reuCompChk" data-i="${i}"><input class="sx" value="${esc(c.t)}" data-act="reuCompTxt" data-i="${i}"><button class="btn-ghost" style="padding:2px 8px;font-size:.76em" data-act="reuCompTask" data-i="${i}" title="Crear tarea en Seguimiento">${c.taskId?'✓ tarea':'＋ tarea'}</button><button class="del" data-act="reuCompDel" data-i="${i}" style="opacity:1">🗑</button></div>`).join("");
   return `<button class="btn-ghost" data-act="reuBack" style="margin-bottom:14px">← Volver a reuniones</button>
   <div class="scard">
@@ -2288,6 +2290,7 @@ function mesaCompsView(abiertos){
   return `<div class="table-wrap"><table class="tasks" style="min-width:720px"><thead><tr><th>Foro</th><th>Compromiso</th><th>Responsable</th><th>Vence</th><th>Reunión</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function mesaEditor(r){
+  return reuEditor(r,'mesaBack','Volver a Mesa Ejecutiva');
   const fs=foros();
   const sel=new Set(partList(r));
   const people=state.responsables||[];
@@ -2344,11 +2347,11 @@ function addMesaReunion(){
   const sel=$("#mesaNewTipo"); const tipo=sel?sel.value:(foros()[0]||{}).id;
   // arrastra temas pendientes de la última reunión del mismo foro
   const prev=mesaReuniones().filter(x=>x.tipo===tipo).sort((a,b)=>(a.fecha||'')<(b.fecha||'')?1:-1)[0];
-  const temas=prev&&(prev.pend||"").trim()?prev.pend.trim():"";
   const f=foroById(tipo);
-  const r={id:crypto.randomUUID(),area:"mesa",tipo,fecha:today(),titulo:f?f.label:"",participantes:"",temas,decisiones:"",pend:"",compromisos:[],urls:[],archivos:[],proxima:""};
+  const r={id:crypto.randomUUID(),area:"mesa",tipo,fecha:today(),titulo:f?f.label:"",participantes:"",temas:"",decisiones:"",pend:"",compromisos:[],urls:[],archivos:[],proxima:""};
+  reuM(r); const n=minFromPrev(r);
   state.reuniones.unshift(r); saveReuNow(r.id); state.reuSel=r.id; render();
-  if(temas)toast("Se cargaron los temas pendientes de la reunión anterior.");
+  if(n)toast(`Orden del día: se cargaron ${n} tema${n===1?'':'s'} pendientes de la reunión anterior`);
 }
 function mesaTogglePart(name){
   const r=getReu(state.reuSel); if(!r)return;
@@ -3503,3 +3506,158 @@ if(!CONFIGURED){
     else showAuth();
   });
 }
+
+/* ============================================================
+   MINUTA DE REUNIÓN — formato por temas (Orden del día)
+   Se guarda en la misma tabla «reuniones», sin migración: la
+   estructura nueva va como JSON en la columna «temas» (prefijo
+   MINUTA2:) y «decisiones» se sigue llenando como texto plano.
+   ============================================================ */
+const MINUTA_PFX="MINUTA2:";
+function growTa(t){ t.style.height='auto'; t.style.height=(t.scrollHeight+4)+'px'; }
+function newId(){ return (crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random())).slice(0,8); }
+function reuM(r){
+  if(r.m) return r.m;
+  let m=null; const s=r.temas||"";
+  if(s.startsWith(MINUTA_PFX)){ try{ m=JSON.parse(s.slice(MINUTA_PFX.length)); }catch(e){ m=null; } }
+  if(!m){
+    m={v:2,objetivo:"",hIni:"",hFin:"",ausentes:[],resumen:"",agenda:[]};
+    const txt=s.trim(), dec=(r.decisiones||"").split("\n").map(x=>x.replace(/^[-*•]\s*/,"").trim()).filter(Boolean);
+    if(txt||dec.length) m.agenda.push({id:newId(),t:"Temas tratados",quien:"",notas:txt,dec,ok:true});
+  }
+  m.agenda=Array.isArray(m.agenda)?m.agenda:[]; m.ausentes=Array.isArray(m.ausentes)?m.ausentes:[];
+  m.agenda.forEach(a=>{ a.id=a.id||newId(); a.dec=Array.isArray(a.dec)?a.dec:[]; });
+  r.m=m; return m;
+}
+function reuDecTxt(r){ const m=reuM(r); return m.agenda.flatMap(a=>a.dec.filter(x=>(x||"").trim())).join("\n"); }
+function reuTxt(r){ const m=reuM(r); return m.agenda.map((a,i)=>`${i+1}. ${a.t}${a.notas?"\n"+a.notas:""}`).join("\n"); }
+function reuSaveM(r){ scheduleSaveReu(r.id); }
+function reuPrev(r){
+  return state.reuniones.filter(x=>x.id!==r.id&&x.area===r.area&&(r.area!=='mesa'||x.tipo===r.tipo)&&(x.fecha||'')<(r.fecha||'9999'))
+    .sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''))[0]||null;
+}
+/* temas que arrastra una reunión nueva: los no tratados de la anterior + lo anotado en «Quedó pendiente» */
+function minFromPrev(r){
+  const prev=reuPrev(r), m=reuM(r); if(!prev) return 0;
+  const pm=reuM(prev), seen=new Set();
+  const add=t=>{ t=(t||"").replace(/^[-*•\d.)\s]+/,"").trim(); if(!t||seen.has(t.toLowerCase()))return; seen.add(t.toLowerCase()); m.agenda.push({id:newId(),t,quien:"",notas:"",dec:[],ok:false}); };
+  pm.agenda.filter(a=>!a.ok&&!(a.notas||"").trim()&&!a.dec.length).forEach(a=>add(a.t));
+  (prev.pend||"").split("\n").forEach(add);
+  return m.agenda.length;
+}
+const compMine=c=>!!(c.resp&&MY_NAMES.some(n=>c.resp.toLowerCase().includes(n)));
+const canTask=(r,c)=>r.area!=="mesa"||compMine(c);
+
+function reuEditor(r,backAct,backLabel){
+  const m=reuM(r), people=[...new Set([...(state.responsables||[]),...partList(r),...m.ausentes])];
+  const pres=new Set(partList(r)), aus=new Set(m.ausentes);
+  const comps=r.compromisos||[], nV=comps.filter(compVencido).length, nA=comps.filter(compAbierto).length;
+  const ok=m.agenda.filter(a=>a.ok).length;
+  const optP=(sel,empty)=>`<option value="">${empty}</option>`+people.map(p=>`<option ${sel===p?'selected':''}>${esc(p)}</option>`).join("");
+  const compRow=(c,i)=>`<div class="mn-item com ${c.done?'done':''} ${compVencido(c)?'late':''}"><input type="checkbox" ${c.done?'checked':''} data-act="reuCompChk" data-i="${i}" title="Cumplido"><span class="k">Compromiso</span>
+<input class="mn-it" value="${esc(c.t)}" data-act="reuCompTxt" data-i="${i}" data-ev="input" placeholder="Qué hay que hacer…" data-mnc="${i}">
+<select class="mn-sel" data-act="mesaCompResp" data-i="${i}" title="Responsable">${optP(c.resp,'Responsable')}</select>
+<input class="mn-date" type="date" value="${esc(c.due||'')}" data-act="mesaCompDue" data-i="${i}" title="Fecha">
+${canTask(r,c)?`<button class="mn-tk ${c.taskId?'on':''}" data-act="reuCompTask" data-i="${i}" title="${c.taskId?'Ya es una tarea de Seguimiento':'Crear tarea en Seguimiento'}">${c.taskId?'✓ '+esc(taskCode(taskById(c.taskId)||{n:0})||'tarea'):'＋ tarea'}</button>`:''}
+<button class="mn-x" data-act="reuCompDel" data-i="${i}" title="Quitar">✕</button></div>`;
+  const temas=m.agenda.map((a,i)=>{
+    const cs=comps.map((c,j)=>[c,j]).filter(([c])=>c.tema===a.id);
+    return `<div class="mn-tema ${a.ok?'ok':''}">
+<div class="mn-th"><span class="mn-n">${i+1}</span><input class="mn-tt" value="${esc(a.t)}" data-act="minTema" data-i="${i}" data-f="t" data-ev="input" placeholder="Tema">
+<select class="mn-quien" data-act="minTema" data-i="${i}" data-f="quien" title="Quién lo plantea">${optP(a.quien,'plantea…')}</select>
+<button class="mn-ok ${a.ok?'on':''}" data-act="minTemaOk" data-i="${i}" title="${a.ok?'Marcar como no tratado':'Marcar como tratado'}">${a.ok?'✓ Tratado':'Sin tratar'}</button>
+<span class="mn-tools"><button data-act="minTemaMove" data-i="${i}" data-d="-1" title="Subir" ${i===0?'disabled':''}>↑</button><button data-act="minTemaMove" data-i="${i}" data-d="1" title="Bajar" ${i===m.agenda.length-1?'disabled':''}>↓</button><button data-act="minTemaDel" data-i="${i}" title="Quitar tema">✕</button></span></div>
+<textarea class="mn-notas" rows="${Math.max(2,(a.notas||'').split('\n').length+1)}" data-act="minTema" data-i="${i}" data-f="notas" data-ev="input" placeholder="Lo que se habló…">${esc(a.notas||'')}</textarea>
+${a.dec.map((d,j)=>`<div class="mn-item dec"><span class="k">Decisión</span><input class="mn-it" value="${esc(d)}" data-act="minDec" data-i="${i}" data-j="${j}" data-ev="input" placeholder="Qué se decidió…" data-mnd="${i}-${j}"><button class="mn-x" data-act="minDecDel" data-i="${i}" data-j="${j}" title="Quitar">✕</button></div>`).join("")}
+${cs.map(([c,j])=>compRow(c,j)).join("")}
+<div class="mn-btns"><button class="btn-ghost btn-sm" data-act="minAddDec" data-i="${i}">＋ Decisión</button><button class="btn-ghost btn-sm" data-act="minAddComp" data-i="${i}">＋ Compromiso</button></div>
+</div>`; }).join("");
+  const sueltos=comps.map((c,j)=>[c,j]).filter(([c])=>!c.tema||!m.agenda.some(a=>a.id===c.tema));
+  const otros=sueltos.length?`<div class="mn-tema"><div class="mn-th"><span class="mn-n">·</span><span class="mn-tt" style="padding:6px 0">Otros compromisos</span></div>${sueltos.map(([c,j])=>compRow(c,j)).join("")}</div>`:'';
+  // asistentes
+  const chips=people.length?people.map(p=>`<button class="mn-p ${pres.has(p)?'on':aus.has(p)?'no':''}" data-act="minPart" data-p="${esc(p)}" title="Tocá para marcar presente · otra vez: ausente · otra vez: quitar">${esc(p)}</button>`).join(""):'<span class="mn-hint">Cargá personas en Configuración o agregalas abajo.</span>';
+  // reunión anterior
+  const prev=reuPrev(r);
+  const prevCard=prev?(()=>{ const pc=(prev.compromisos||[]).map((c,i)=>[c,i]).filter(([c])=>(c.t||'').trim());
+    const d=pc.filter(([c])=>c.done).length;
+    return `<div class="mn-card"><h3>De la reunión anterior <span>${pc.length?`${d} de ${pc.length} cumplidos`:''}</span></h3><div class="mn-prevt"><button class="mn-link" data-act="reuOpen" data-id="${prev.id}">${esc(prev.titulo||'Reunión')} · ${prev.fecha?fmt(prev.fecha):''}</button></div>
+${pc.length?pc.map(([c,i])=>`<label class="mn-prev ${compVencido(c)?'late':''}"><input type="checkbox" ${c.done?'checked':''} data-act="minPrevChk" data-r="${prev.id}" data-i="${i}"><span>${esc(c.t)}<small>${esc(c.resp||'sin responsable')}${c.done?' · cumplido':c.due?(compVencido(c)?' · vencido '+fmt(c.due):' · '+fmt(c.due)):''}</small></span></label>`).join(""):'<div class="mn-hint">No dejó compromisos.</div>'}</div>`; })():'';
+  const noTrat=m.agenda.filter(a=>!a.ok).length;
+  const foroSel=r.area==='mesa'?`<select id="reu_tipo" class="mn-chip" data-act="reuF" data-f="tipo">${foros().map(f=>`<option value="${esc(f.id)}" ${r.tipo===f.id?'selected':''}>${esc(f.label)}</option>`).join("")}</select>`:'';
+  return `<div class="mn-bar"><button class="btn-ghost btn-sm" data-act="${backAct}">← ${esc(backLabel)}</button><div class="spacer"></div>${gcalBtn({title:r.titulo||(foroById(r.tipo)||{}).label||"Reunión",dstr:r.fecha,details:(m.objetivo?"Para qué: "+m.objetivo+"\n":"")+(m.agenda.length?"Orden del día:\n"+m.agenda.map((a,i)=>`${i+1}. ${a.t}`).join("\n"):"")},"Agendar esta reunión")}</div>
+<div class="mn-head">
+<input class="mn-title" id="reu_titulo" value="${esc(r.titulo)}" data-act="reuF" data-f="titulo" data-ev="input" placeholder="Título de la reunión">
+<div class="mn-meta">${foroSel}<input id="reu_fecha" class="mn-chip" type="date" value="${esc(r.fecha)}" data-act="reuF" data-f="fecha" title="Fecha"><span class="mn-chip mn-hrs"><input type="time" value="${esc(m.hIni||'')}" data-act="minF" data-f="hIni" title="Empieza"> a <input type="time" value="${esc(m.hFin||'')}" data-act="minF" data-f="hFin" title="Termina"></span>
+<span class="mn-chip ro">${pres.size}${people.length?` de ${pres.size+aus.size||people.length}`:''} presente${pres.size===1?'':'s'}</span>${comps.length?`<span class="mn-chip ro ${nV?'r':''}">${nA} compromiso${nA===1?'':'s'} abierto${nA===1?'':'s'}${nV?` · ${nV} vencido${nV===1?'':'s'}`:''}</span>`:''}</div>
+<div class="mn-obj"><b>Para qué</b><input value="${esc(m.objetivo||'')}" data-act="minF" data-f="objetivo" data-ev="input" placeholder="Qué tiene que quedar resuelto en esta reunión"></div>
+</div>
+<div class="mn-grid">
+<div class="mn-main">
+<div class="mn-hh"><div><div class="hsec-h">Orden del día</div><h2 class="big-h">Temas.</h2></div><span class="mn-cnt">${m.agenda.length?`${ok} de ${m.agenda.length} tratado${m.agenda.length===1?'':'s'}`:'Cargá los temas antes de la reunión'}</span></div>
+<div class="mn-list">${temas}${otros}</div>
+<div class="mn-addt"><span>＋</span><input id="mn_newt" placeholder="Agregar tema al orden del día y Enter" data-act="minAddTema" data-ev="keydown"></div>
+<div class="mn-refs"><div class="mn-rh">Links</div>
+<div class="mn-links">${(r.urls||[]).map((u,i)=>`<span class="mn-file">🔗 <a href="${esc(u.url)}" target="_blank" rel="noopener">${esc(u.label||u.url)}</a><button data-act="reuUrlDel" data-i="${i}" title="Quitar">✕</button></span>`).join("")}<input id="reu_newurl" class="mn-urlin" placeholder="Pegá una URL y Enter…" data-act="reuUrlAdd" data-ev="keydown"></div>
+<div class="mn-rh">Adjuntos</div>
+<div class="mn-links">${(r.archivos||[]).map((f,i)=>`<span class="mn-file">📎 <button class="lnk" data-act="reuFileOpen" data-i="${i}">${esc(f.name)}</button><button data-act="reuFileDel" data-i="${i}" title="Quitar">✕</button></span>`).join("")}<label class="btn-ghost btn-sm" style="cursor:pointer">＋ Subir archivo<input type="file" id="reu_file" data-act="reuFileUp" style="display:none" accept=".pdf,.xlsx,.xls,.doc,.docx,image/*"></label><span id="reu_busy" style="font-size:.8em;color:var(--tx-faint);display:none">Subiendo…</span></div></div>
+</div>
+<aside class="mn-side">
+<div class="mn-card"><h3>Asistentes <span>${pres.size} presente${pres.size===1?'':'s'}${aus.size?` · ${aus.size} ausente${aus.size===1?'':'s'}`:''}</span></h3><div class="mn-ppl">${chips}</div><input class="mn-addp" placeholder="＋ Otra persona y Enter" data-act="minAddPart" data-ev="keydown"><div class="mn-hint">Un toque: presente · dos: ausente · tres: quitar</div></div>
+${prevCard}
+<div class="mn-card"><h3>En 3 líneas</h3><textarea class="mn-ta" rows="3" data-act="minF" data-f="resumen" data-ev="input" placeholder="Resumen corto para quien no estuvo">${esc(m.resumen||'')}</textarea></div>
+<div class="mn-card"><h3>Próxima reunión</h3><input id="reu_prox" class="mn-in" type="date" value="${esc(r.proxima||'')}" data-act="reuF" data-f="proxima">
+<textarea id="reu_pend" class="mn-ta" rows="3" data-act="reuF" data-f="pend" data-ev="input" placeholder="Quedó pendiente…">${esc(r.pend||'')}</textarea>
+${noTrat?`<button class="mn-link" data-act="minPendNoTrat">Pasar los ${noTrat} tema${noTrat===1?'':'s'} sin tratar →</button>`:''}
+${r.proxima?gcalBtn({title:"Seguimiento: "+(r.titulo||(foroById(r.tipo)||{}).label||"Reunión"),dstr:r.proxima,details:r.pend?"Para tratar: "+r.pend:""},"Agendar próxima"):''}
+<button class="btn-primary mn-wide" data-act="minMail">Enviar minuta por mail</button>
+<button class="btn-ghost mn-wide" data-act="minTasks">Pasar mis compromisos a tareas</button></div>
+<button class="link-danger mn-del" data-act="reuDel" data-id="${r.id}">Eliminar reunión</button>
+</aside>
+</div>`;
+}
+function minutaTexto(r){
+  const m=reuM(r), f=foroById(r.tipo), L=[];
+  L.push(`${r.titulo||(f&&f.label)||'Reunión'} — ${r.fecha?fmt(r.fecha):''}${m.hIni?` · ${m.hIni}${m.hFin?' a '+m.hFin:''}`:''}`);
+  if(m.objetivo) L.push(`Para qué: ${m.objetivo}`);
+  const pres=partList(r); if(pres.length) L.push(`Presentes: ${pres.join(", ")}`); if(m.ausentes.length) L.push(`Ausentes: ${m.ausentes.join(", ")}`);
+  if(m.resumen) L.push("",`En pocas líneas: ${m.resumen}`);
+  m.agenda.forEach((a,i)=>{ L.push("",`${i+1}. ${a.t}${a.ok?'':' (sin tratar)'}`); if(a.notas) a.notas.split("\n").filter(x=>x.trim()).forEach(x=>L.push("   "+x.trim()));
+    a.dec.filter(x=>x.trim()).forEach(d=>L.push("   ✔ Decisión: "+d));
+    (r.compromisos||[]).filter(c=>c.tema===a.id&&c.t.trim()).forEach(c=>L.push(`   → Compromiso: ${c.t}${c.resp?' — '+c.resp:''}${c.due?' ('+fmt(c.due)+')':''}`)); });
+  const sueltos=(r.compromisos||[]).filter(c=>(!c.tema||!m.agenda.some(a=>a.id===c.tema))&&c.t.trim());
+  if(sueltos.length){ L.push("","Otros compromisos:"); sueltos.forEach(c=>L.push(`   → ${c.t}${c.resp?' — '+c.resp:''}${c.due?' ('+fmt(c.due)+')':''}`)); }
+  if(r.proxima||r.pend) L.push("",`Próxima reunión: ${r.proxima?fmt(r.proxima):'a definir'}${r.pend?"\nQuedó pendiente: "+r.pend.replace(/\n/g,"; "):''}`);
+  return L.join("\n");
+}
+const curReu=()=>getReu(state.reuSel);
+const focusSoon=sel=>setTimeout(()=>{ const e=document.querySelector(sel); if(e){ e.focus(); if(e.select&&!e.value)e.select(); } },20);
+Object.assign(ACTIONS,{
+  minF:(el)=>{ const r=curReu(); if(!r)return; reuM(r)[el.dataset.f]=el.value; reuSaveM(r); },
+  minTema:(el)=>{ const r=curReu(); if(!r)return; const a=reuM(r).agenda[+el.dataset.i]; if(!a)return; a[el.dataset.f]=el.value; if(el.tagName==='TEXTAREA')growTa(el); reuSaveM(r); },
+  minTemaOk:(el)=>{ const r=curReu(); if(!r)return; const a=reuM(r).agenda[+el.dataset.i]; if(!a)return; a.ok=!a.ok; reuSaveM(r); render(); },
+  minTemaMove:(el)=>{ const r=curReu(); if(!r)return; const g=reuM(r).agenda, i=+el.dataset.i, j=i+(+el.dataset.d); if(j<0||j>=g.length)return; [g[i],g[j]]=[g[j],g[i]]; reuSaveM(r); render(); },
+  minTemaDel:(el)=>{ const r=curReu(); if(!r)return; const m=reuM(r), a=m.agenda[+el.dataset.i]; if(!a)return;
+    const tiene=(a.notas||'').trim()||a.dec.length||(r.compromisos||[]).some(c=>c.tema===a.id);
+    if(tiene&&!confirm(`¿Quitar el tema «${a.t||'sin título'}»? Se borran sus notas y decisiones; los compromisos pasan a «Otros compromisos».`))return;
+    m.agenda.splice(+el.dataset.i,1); reuSaveM(r); render(); },
+  minAddTema:(el,e)=>{ if(e.key!=='Enter')return; const v=el.value.trim(); if(!v)return; const r=curReu(); if(!r)return; reuM(r).agenda.push({id:newId(),t:v,quien:"",notas:"",dec:[],ok:false}); reuSaveM(r); render(); focusSoon("#mn_newt"); },
+  minAddDec:(el)=>{ const r=curReu(); if(!r)return; const i=+el.dataset.i, a=reuM(r).agenda[i]; if(!a)return; a.dec.push(""); a.ok=true; reuSaveM(r); render(); focusSoon(`[data-mnd="${i}-${a.dec.length-1}"]`); },
+  minDec:(el)=>{ const r=curReu(); if(!r)return; const a=reuM(r).agenda[+el.dataset.i]; if(!a)return; a.dec[+el.dataset.j]=el.value; reuSaveM(r); },
+  minDecDel:(el)=>{ const r=curReu(); if(!r)return; const a=reuM(r).agenda[+el.dataset.i]; if(!a)return; a.dec.splice(+el.dataset.j,1); reuSaveM(r); render(); },
+  minAddComp:(el)=>{ const r=curReu(); if(!r)return; const a=reuM(r).agenda[+el.dataset.i]; if(!a)return; r.compromisos=r.compromisos||[]; r.compromisos.push({t:"",done:false,taskId:null,resp:"",due:"",tema:a.id}); a.ok=true; reuSaveM(r); render(); focusSoon(`[data-mnc="${r.compromisos.length-1}"]`); },
+  minPart:(el)=>{ const r=curReu(); if(!r)return; const m=reuM(r), p=el.dataset.p; let pres=partList(r); const aus=new Set(m.ausentes);
+    if(pres.includes(p)){ pres=pres.filter(x=>x!==p); aus.add(p); } else if(aus.has(p)) aus.delete(p); else pres.push(p);
+    r.participantes=pres.join(", "); m.ausentes=[...aus]; reuSaveM(r); render(); },
+  minAddPart:(el,e)=>{ if(e.key!=='Enter')return; const v=el.value.trim(); if(!v)return; const r=curReu(); if(!r)return; const pres=partList(r); if(!pres.includes(v))pres.push(v); r.participantes=pres.join(", "); reuSaveM(r); render(); focusSoon(".mn-addp"); },
+  minPrevChk:(el)=>{ const p=getReu(el.dataset.r); if(!p)return; const c=(p.compromisos||[])[+el.dataset.i]; if(!c)return; c.done=el.checked; scheduleSaveReu(p.id); render(); },
+  minPendNoTrat:()=>{ const r=curReu(); if(!r)return; const ts=reuM(r).agenda.filter(a=>!a.ok).map(a=>a.t).filter(Boolean); const cur=(r.pend||"").split("\n").map(x=>x.trim()).filter(Boolean); ts.forEach(t=>{ if(!cur.includes(t))cur.push(t); }); r.pend=cur.join("\n"); reuSaveM(r); render(); toast("Temas sin tratar pasados a la próxima reunión"); },
+  minMail:()=>{ const r=curReu(); if(!r)return; const txt=minutaTexto(r), f=foroById(r.tipo);
+    try{ navigator.clipboard&&navigator.clipboard.writeText(txt); }catch(e){}
+    const subj=`Minuta: ${r.titulo||(f&&f.label)||'Reunión'}${r.fecha?' — '+fmt(r.fecha):''}`;
+    const body=txt.length>1800?txt.slice(0,1800)+"\n\n[…la minuta completa quedó copiada: pegala acá]":txt;
+    window.open(`mailto:?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`,"_blank");
+    toast("Se abrió el correo con la minuta (también quedó copiada)"); },
+  minTasks:()=>{ const r=curReu(); if(!r)return; const idx=(r.compromisos||[]).map((c,i)=>[c,i]).filter(([c])=>c.t.trim()&&canTask(r,c)&&!(c.taskId&&state.tasks.some(t=>t.id===c.taskId))).map(([,i])=>i);
+    if(!idx.length){ toast(r.area==='mesa'?"No hay compromisos tuyos pendientes de pasar a tarea (asignate como responsable).":"No hay compromisos pendientes de pasar a tarea."); return; }
+    idx.forEach(i=>taskFromCompromiso(i)); toast(`${idx.length} tarea${idx.length===1?'':'s'} creada${idx.length===1?'':'s'} en Seguimiento`); },
+});
