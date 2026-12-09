@@ -3670,11 +3670,38 @@ function objInst(o){
   });
   return out;
 }
+/* Avance según la Meta (Hoy / Partida / Meta). Si hay varias metas válidas, promedia. null si no hay ninguna calculable. */
+function numMeta(v){ if(v==null) return NaN; let t=String(v).replace(/[%$\s]/g,""); if(!t) return NaN;
+  if(t.includes(",")||/^-?\d{1,3}(\.\d{3})+$/.test(t)) t=t.replace(/\./g,"").replace(",","."); return parseFloat(t); }
+function objMetaPct(o){
+  const vals=(o.indicators||[]).map(x=>{ const h=numMeta(x.current), m=numMeta(x.target); let b=numMeta(x.base);
+    if(isNaN(h)||isNaN(m)) return null;
+    if(isNaN(b)){ if(m<h) return null; b=0; }        // sin partida: solo metas que suben desde 0
+    if(m===b) return h===m?100:null;
+    return Math.max(0,Math.min(100,(h-b)/(m-b)*100));
+  }).filter(v=>v!=null);
+  return vals.length?Math.round(vals.reduce((a,v)=>a+v,0)/vals.length):null;
+}
 function objStats(o){
   const I=objInst(o), cm=currentYM(), tot=I.length, done=I.filter(x=>x.done).length;
   const due=I.filter(x=>x.m<=cm).length, late=I.filter(x=>!x.done&&x.m<cm).length;
-  const est=!tot?"sin":done===tot?"ok":late?"late":"fecha";
-  return {tot,done,late,pct:tot?Math.round(done/tot*100):0,esp:tot?Math.round(due/tot*100):0,est,mes:I.filter(x=>x.m===cm)};
+  const accPct=tot?Math.round(done/tot*100):0, metaPct=objMetaPct(o), fuente=metaPct!=null?"meta":"acc";
+  const pct=fuente==="meta"?metaPct:accPct;
+  const est=fuente==="meta"&&metaPct>=100?"ok":!tot?(fuente==="meta"?"fecha":"sin"):done===tot&&fuente!=="meta"?"ok":late?"late":"fecha";
+  const mes=I.filter(x=>x.m===cm);
+  return {tot,done,late,pct,accPct,metaPct,fuente,esp:tot?Math.round(due/tot*100):0,est,mes,mesPend:mes.filter(x=>!x.done).length};
+}
+function objProgTxt(s){
+  const acc=s.tot?`${s.done} de ${s.tot} acciones cumplidas`:'';
+  const pre=s.fuente==="meta"?`Avance según la meta${acc?' · '+acc:''}`:acc;
+  if(!pre) return 'Cargá las acciones que hay que ir cumpliendo cada mes';
+  if(s.est==='late') return `${pre} · <span class="r">${s.late} acci${s.late===1?'ón atrasada':'ones atrasadas'} de meses anteriores</span>`;
+  if(s.est==='ok') return `${pre} · objetivo cumplido`;
+  if(s.mesPend) return `${pre} · ${s.mesPend} pendiente${s.mesPend===1?'':'s'} para fin de ${mesNombre(currentYM())}`;
+  return pre;
+}
+function objProgHtml(s){
+  return `<div class="og-n">${s.pct}<small>%</small></div><div class="og-pb"><div class="og-bar"><i style="width:${s.pct}%"></i>${s.tot&&s.fuente!=="meta"?`<b style="left:${s.esp}%"></b>`:''}</div><div class="og-pt">${objProgTxt(s)}</div></div>`;
 }
 const OBJ_EST={sin:["Sin plan","gray"],ok:["Cumplido","g"],late:["Atrasado","o"],fecha:["En fecha","b"]};
 const OBJ_EST_DB={sin:"Sin iniciar",ok:"Cumplido",late:"En riesgo",fecha:"En curso"};
@@ -3696,7 +3723,7 @@ function objList(){
     if(!rv) al.push(`<span class="ob-al">Sin revisar en ${mesNombre(cm)}</span>`); else if(rv.sem) al.push(`<span class="ob-al"><i style="background:${SEM[rv.sem][1]}"></i>${SEM[rv.sem][0]}</span>`);
     if(pr) al.push(`<span class="ob-al">${esc(pr.code||pr.nombre)}</span>`);
     return `<button class="ob-row" data-act="openObj" data-id="${o.id}"><span class="ob-pct" style="--oc:${avanceColor(s.pct)}">${s.pct}<small>%</small></span>
-<div class="ob-m"><div class="ob-t">${o.tag?`<span class="tag">${esc(o.tag)}</span>`:''}${esc(o.name||'(sin nombre)')}</div><div class="ob-s">${meta.join(' · ')||'Sin área ni responsable'} · ${s.done} de ${s.tot} acciones</div><div class="ob-bar"><i style="width:${s.pct}%;background:${avanceColor(s.pct)}"></i>${s.tot?`<b style="left:${s.esp}%"></b>`:''}</div>${al.length?`<div class="ob-als">${al.join("")}</div>`:''}</div>
+<div class="ob-m"><div class="ob-t">${o.tag?`<span class="tag">${esc(o.tag)}</span>`:''}${esc(o.name||'(sin nombre)')}</div><div class="ob-s">${meta.join(' · ')||'Sin área ni responsable'} · ${s.fuente==="meta"?'según meta · ':''}${s.done} de ${s.tot} acciones</div><div class="ob-bar"><i style="width:${s.pct}%;background:${avanceColor(s.pct)}"></i>${s.tot&&s.fuente!=="meta"?`<b style="left:${s.esp}%"></b>`:''}</div>${al.length?`<div class="ob-als">${al.join("")}</div>`:''}</div>
 <span class="ob-est ${e[1]}">${e[0]}</span><span class="ob-go">→</span></button>`; }).join("");
   return `<div class="toolbar">
     <div class="filters"><select data-act="objArea">${optionList(state.areas,state.objFilterArea,"Todas las áreas")}</select></div>
@@ -3756,7 +3783,7 @@ function objDetail(o){
 <div class="og-tag"><input value="${esc(o.tag)}" data-act="objF" data-f="tag" placeholder="ETIQUETA" title="Etiqueta (las tareas se vinculan por esta etiqueta)"></div>
 <textarea class="og-name" rows="1" data-act="objF" data-f="name" data-ev="input" placeholder="Nombre del objetivo">${esc(o.name)}</textarea>
 <div class="mn-meta"><select class="mn-chip" data-act="objF" data-f="area">${optionList(state.areas,o.area,"— sin área —")}</select><select class="mn-chip" data-act="objF" data-f="owner">${optionList(state.responsables,o.owner,"— responsable —")}</select><span class="mn-chip ro">Ciclo ${shortM(MONTHS[0])} → ${shortM(MONTHS[MONTHS.length-1])}</span><span class="ob-est ${e[1]}">${e[0]}</span></div>
-<div class="og-prog"><div class="og-n">${s.pct}<small>%</small></div><div class="og-pb"><div class="og-bar"><i style="width:${s.pct}%"></i>${s.tot?`<b style="left:${s.esp}%"></b>`:''}</div><div class="og-pt">${s.tot?`${s.done} de ${s.tot} acciones cumplidas${s.est==='late'?` · <span class="r">a esta altura debería ir por el ${s.esp}% (${s.late} atrasada${s.late===1?'':'s'})</span>`:s.est==='ok'?' · objetivo cumplido':` · a esta altura se esperaba el ${s.esp}%`}`:'Cargá las acciones que hay que ir cumpliendo cada mes'}</div></div></div>
+<div class="og-prog" id="og-prog">${objProgHtml(s)}</div>
 </div>
 <div class="mn-grid">
 <div class="mn-main"><div class="hsec-h">Plan de acción</div>${pasHtml}${futuros.map(mesBlock).join("")}${planMas}
@@ -3829,7 +3856,9 @@ Object.assign(ACTIONS,{
   objAddMonth:(el)=>{ if(!el.value)return; state.objAddM=el.dataset.o+"|"+el.value; render(); focusSoon(`[data-addm="${el.value}"]`); },
   objFold:(el)=>{ state.objFold[el.dataset.k]=!state.objFold[el.dataset.k]; render(); },
   objProy:(el)=>{ const o=getObjById(state.objSel); if(!o)return; objP(o).proyecto_id=el.value; objSave(o); render(); },
-  objInd:(el)=>{ const o=getObjById(state.objSel); if(!o)return; o.indicators[+el.dataset.i][el.dataset.f]=el.value; objSave(o); },
+  objInd:(el)=>{ const o=getObjById(state.objSel); if(!o)return; o.indicators[+el.dataset.i][el.dataset.f]=el.value; objSave(o);
+    const st=objStats(o), pg=document.getElementById("og-prog"); if(pg) pg.innerHTML=objProgHtml(st);
+    const eb=document.querySelector(".og-head .ob-est"); if(eb){ const e=OBJ_EST[st.est]; eb.className="ob-est "+e[1]; eb.textContent=e[0]; } },
   objIndAdd:()=>{ const o=getObjById(state.objSel); if(!o)return; o.indicators=o.indicators||[]; o.indicators.push({name:"",unit:"",base:"",target:"",current:""}); objSave(o); render(); },
   objIndDel:(el)=>{ const o=getObjById(state.objSel); if(!o)return; o.indicators.splice(+el.dataset.i,1); objSave(o); render(); },
   objRevSem:(el)=>{ const o=getObjById(el.dataset.o); if(!o)return; const cur=(objRevOf(o,currentYM())||{}).sem; objRevSet(o,"sem",cur===el.dataset.k?"":el.dataset.k); render(); },
